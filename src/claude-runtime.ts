@@ -1,6 +1,10 @@
 /** Opens the shared Session Tasks database with Claude host adapters; one instance per hook run or MCP process. */
 import type { DatabaseSync } from "node:sqlite";
-import { type CodexProjects, localCodexProjects } from "../vendor/codex/src/codex-projects.ts";
+import {
+	type CodexProjects,
+	type LocalCodexProjects,
+	localCodexProjects,
+} from "../vendor/codex/src/codex-projects.ts";
 import { QuickActions } from "../vendor/codex/src/quick-actions.ts";
 import { openDatabase, TaskRepository } from "../vendor/codex/src/repository.ts";
 import { databasePath } from "../vendor/codex/src/runtime.ts";
@@ -15,7 +19,7 @@ export interface ClaudeRuntime {
 	readonly actions: QuickActions;
 	readonly store: HostStore;
 	readonly projects: CodexProjects;
-	readonly codexProjects: CodexProjects;
+	readonly codexProjects: LocalCodexProjects;
 	close(): void;
 }
 

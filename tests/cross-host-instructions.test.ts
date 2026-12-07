@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, inject, it } from "vitest";
 import { call, contextOf, createSandbox, type Sandbox, scopeOf } from "./support/sandbox.ts";
 
@@ -64,6 +65,49 @@ function claudeStop(sessionId: string, root: string, promptId: string, active = 
 }
 
 describe("instructions shared between Codex and Claude", () => {
+	it("should resolve a newly registered project in both hosts before any chat is assigned", async () => {
+		sandbox = createSandbox(inject("codexDist"));
+		const root = sandbox.root("new-project");
+		const claudeSession = randomUUID();
+		const scope = scopeOf(claudePrompt(claudeSession, root, randomUUID()));
+		const claudeClient = await sandbox.connect("claude");
+		const codexClient = await sandbox.connect("codex");
+		const codex = codexChat(null, root);
+		const primary = sandbox.addProject("Primary project");
+		const other = sandbox.addProject("Additional project");
+		sandbox.declareRoot(primary, root);
+		sandbox.declareRoot(other, sandbox.root("other-project"));
+		sandbox.declareRoot(other, root, 1);
+		const body = "A shared instruction saved in Claude after opening the project.";
+		const entryId = randomUUID();
+		await call(claudeClient, "session_tasks_add_instruction", {
+			scope,
+			entryId,
+			body,
+			targets: [{ kind: "project", projectId: primary }],
+			locale: "en",
+		});
+		const read = async (client: typeof claudeClient, board: string) =>
+			(await call<{ instructions: Instruction[] }>(client, "session_tasks_instructions", { scope: board }))
+				.instructions;
+		expect(await read(claudeClient, scope)).toMatchObject([{ id: entryId, body }]);
+		expect(await read(codexClient, codex.scope)).toMatchObject([{ id: entryId, body }]);
+		expect(sandbox.cli(["links"]).output).toEqual({ links: [] });
+		const competing = sandbox.addProject("Competing primary");
+		sandbox.declareRoot(competing, root);
+		expect(await read(claudeClient, scope)).toEqual([]);
+		expect(await read(codexClient, codex.scope)).toEqual([]);
+		expect(sandbox.cli(["link", "--root", root, "--project", primary]).exitCode).toBe(0);
+		expect(await read(claudeClient, scope)).toMatchObject([{ id: entryId, body }]);
+		const registry = new DatabaseSync(join(sandbox.env.CODEX_HOME ?? sandbox.dir, "state_5.sqlite"));
+		try {
+			registry.exec("ALTER TABLE project_roots RENAME COLUMN path TO unavailable_path");
+		} finally {
+			registry.close();
+		}
+		expect(await read(claudeClient, scope)).toEqual([]);
+	});
+
 	it("should apply a Codex project instruction in a linked Claude session at start, each turn and once at finish", async () => {
 		sandbox = createSandbox(inject("codexDist"));
 		const project = sandbox.addProject("Fixture project");

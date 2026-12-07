@@ -1,5 +1,5 @@
-/** Resolves a Claude session to a Codex project only through an explicit, revalidated local link. */
-import type { CodexProjects } from "../vendor/codex/src/codex-projects.ts";
+/** Resolves Claude sessions through registered project roots and revalidated local links. */
+import type { CodexProjects, LocalCodexProjects } from "../vendor/codex/src/codex-projects.ts";
 import type { HostStore } from "./host-store.ts";
 
 export const CLAUDE_THREAD_PREFIX = "claude:";
@@ -9,20 +9,29 @@ export function claudeThreadId(sessionId: string): string {
 	return `${CLAUDE_THREAD_PREFIX}${sessionId}`;
 }
 
-/**
- * Codex projects stay the only project identities. A Claude board belongs to a project only when its
- * recorded root has an explicit link whose project still exists in the Codex registry; otherwise it has none,
- * so project and "all projects except" instructions never widen to it implicitly.
- */
-export function claudeProjects(codex: CodexProjects, store: HostStore): CodexProjects {
+/** Uses the registered root first and a live manual link for ambiguous or unregistered folders. */
+export function projectForClaudeRoot(
+	codex: LocalCodexProjects,
+	store: HostStore,
+	root: string,
+): string | undefined {
+	const candidates = codex.projectsForRoot(root);
+	if (!candidates) return undefined;
+	if (candidates.length === 1) return candidates[0]?.id;
+	const linked = store.linkedProject(root);
+	if (!linked) return undefined;
+	const allowed = candidates.length ? candidates : codex.list();
+	return allowed.some(({ id }) => id === linked) ? linked : undefined;
+}
+
+/** Resolves recorded Claude folders and delegates native Codex identities to the shared registry. */
+export function claudeProjects(codex: LocalCodexProjects, store: HostStore): CodexProjects {
 	return {
 		list: () => codex.list(),
 		forThread(thread) {
 			if (!thread.startsWith(CLAUDE_THREAD_PREFIX)) return codex.forThread(thread);
 			const root = store.rootForThread(thread);
-			const linked = root ? store.linkedProject(root) : undefined;
-			if (!linked) return undefined;
-			return codex.list().some(({ id }) => id === linked) ? linked : undefined;
+			return root ? projectForClaudeRoot(codex, store, root) : undefined;
 		},
 	};
 }

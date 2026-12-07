@@ -1,6 +1,6 @@
 # Session Tasks for Claude Code
 
-Claude Code port of the Codex Session Tasks plugin (reference: Codex `session-tasks` 0.11.0, commit `db0166e05b1cc36582d9366611967011fd8ad431`). Version 0.11.1: 0.11.0 plus the ordered first-prompt checklist and upfront-loaded workflow tools.
+Claude Code port of the Codex Session Tasks plugin. Version 0.12.0 resolves project folders automatically. See [the vendor lock](vendor/codex-lock.json) for the corresponding Codex version and commit.
 
 Claude Code and Codex share one task store: the per-chat queue, Notes, comments, verification evidence, saved instructions and quick actions. An instruction or action saved in one host is visible in the other with the same ID and the same original text. Nothing is copied or synchronized: both hosts open the same local SQLite database.
 
@@ -11,21 +11,23 @@ Requirements: macOS, Node.js 22.18 or later on `PATH`, Claude Code 2.1.337 or la
 - **Shared storage.** The plugin uses the database Codex uses: `~/Library/Application Support/Session Tasks/tasks.sqlite3`, or `SESSION_TASKS_DB` when set. The task, instruction, note, comment and action logic is the Codex code, vendored byte for byte in `vendor/codex/` and pinned in `vendor/codex-lock.json`.
 - **Host metadata.** `claude-host.sqlite3`, next to the shared database (or `SESSION_TASKS_CLAUDE_HOST_DB`), records only Claude session roots and explicit project links. It holds no tasks, instructions or actions.
 - **Chat isolation.** Each Claude session gets its own board, keyed `claude:<session_id>`. A resumed session (`claude --resume`) keeps its board. Chat-scoped instructions, actions, tasks and Notes of one chat never appear in another chat, in either host.
-- **Scope rules.** **Everywhere** instructions and global actions apply in every Claude session. **Selected projects** and **All projects except…** instructions, and project-restricted actions, apply in Claude only once the session's project root is explicitly linked to a Codex project. An unlinked session has no project, as a Codex chat without a project does. Scope is never widened implicitly.
+- **Scope rules.** **Everywhere** instructions and global actions apply in every Claude session. **Selected projects** and **All projects except…** instructions, and project-restricted actions, use the session's resolved project.
 
-## Linking a project
+## Automatic project recognition
 
-Codex projects remain the only project identities. Link a Claude project root to one of them from a terminal:
+Open Claude Code in a folder registered in Codex. Both hosts use the closest registered root, including subdirectories and symlinks. When multiple projects name the same folder, its primary registration takes precedence over additional roots. Existing and newly registered projects are recognized without a link or a previous chat. Codex honors the project explicitly assigned to a chat.
+
+A manual link can resolve a tie or assign a folder with no matching registered root to an existing project:
 
 ```sh
-node <plugin>/dist/session-tasks.mjs suggest --root /path/to/repo           # proposes Codex projects whose chats ran in this root
+node <plugin>/dist/session-tasks.mjs suggest --root /path/to/repo           # shows candidates and the resolved project
 node <plugin>/dist/session-tasks.mjs link --root /path/to/repo --project <codex-project-id>
 node <plugin>/dist/session-tasks.mjs links                                  # lists the links
 node <plugin>/dist/session-tasks.mjs unlink --root /path/to/repo
 node <plugin>/dist/session-tasks.mjs doctor --root /path/to/repo            # database, schema, registry and link status
 ```
 
-`<plugin>` is this checkout. `suggest` only proposes: nothing is linked until you run `link`. A link is checked against the Codex registry (`$CODEX_HOME/state_5.sqlite`, read-only) when you create it and each time it is used. If the project is deleted in Codex, the link no longer applies. The root is the Claude project directory (`CLAUDE_PROJECT_DIR`), compared after resolving symlinks.
+`<plugin>` is this checkout. The root is the Claude project directory (`CLAUDE_PROJECT_DIR`). A link is checked against the current Codex registry when it is used. A unique registered project takes precedence over an old manual link. If several projects share the best matching root, only a link to one of those projects resolves the tie.
 
 ## Lifecycle hooks
 
@@ -67,7 +69,7 @@ Claude may answer a prompt literally, whether it is one word or a plugin command
    claude plugin install session-tasks@session-tasks-local
    ```
    Claude Code copies the plugin, including `dist/`, into its plugin cache. Rebuild and reinstall (`claude plugin update session-tasks@session-tasks-local`) after changes. Restart Claude Code, then check the hooks with `/hooks` and the tools with `/mcp`.
-3. Optional: link your project roots (see above).
+3. Use `suggest` or `doctor` to check a folder's project.
 
 For a single session without installing: `claude --plugin-dir /path/to/session-tasks`.
 
@@ -86,7 +88,7 @@ Uninstalling leaves the shared database untouched; Codex keeps using it. `claude
 
 | Command (cwd: this checkout) | What it proves |
 |---|---|
-| `npm run check` | Formatting, types, build, and 14 tests against a temporary shared database. The tests use the real entry points of both hosts: Codex `hook.mjs` and `stdio-server.mjs`, rebuilt from the pinned commit with `git archive`, and Claude `dist/*.mjs`. |
+| `npm run check` | Formatting, types, build, and tests against a temporary shared database. The tests use the real entry points of both hosts: Codex `hook.mjs` and `stdio-server.mjs`, rebuilt from the pinned commit with `git archive`, and Claude `dist/*.mjs`. |
 | `npm run vendor:check` | The vendored files match `vendor/codex-lock.json`. |
 | `npm run verify-live` | Seeds start, turn and finish instructions and a canary action through the Codex entry points into a temporary database, then runs an ephemeral `claude -p` session with `--plugin-dir`. It checks each moment's read (ID and exact text), the Notes witnesses, that the canary did not run, and that the personal database did not change. Costs one model run. |
 | `npm run verify-live -- --action` | Same setup; the prompt is `/session-tasks:action Witness action`. Checks the confirmed action and its witness. |

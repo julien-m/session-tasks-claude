@@ -1,7 +1,7 @@
 {
 	"repository": "/Users/julienm/projects/plugins/codex/session-tasks",
-	"commit": "db0166e05b1cc36582d9366611967011fd8ad431",
-	"version": "0.11.0",
+	"commit": "579330479036832dad35865e4c4d86d9c2e97bb5",
+	"version": "0.12.0",
 	"paths": [
 		"src/contract.ts",
 		"src/schema.ts",
@@ -29,13 +29,13 @@
 		"src/quick-actions-contract.ts": "014dbcfb135bc7dfbda624609900d3331cf2774a97997292df89b6060e220951",
 		"src/messages.ts": "b4759ac6d74d400bd61e18eb5f8a0a1c233f7669c5e1a447e6625d2fff6dd021",
 		"src/markdown-view.ts": "7466315fc0d17d7afad172d4d8fc15f4cfdf445612708baefe512ed86d27310f",
-		"src/codex-projects.ts": "5b3057a43cbb00044faa1ad187f6e661e6dea0a98499522533e40452cb940312",
+		"src/codex-projects.ts": "75092ab7d1d129865309a36d2cf02014de7e6e72f5b25ce15d7ef03612a889f2",
 		"src/runtime.ts": "55557be2be98e60078449b5e032a45596dfeea8a31026c49dc4298ea9b2a5d64",
 		"src/hook.ts": "7ea9f6270ff7d0fed2f7b5ddc7b1484c4bdc7d9962184c38f12a4c48b96d81c8",
 		"src/mcp-tools.ts": "08fee6e53dec926360651aec1750699e0ab4d018896ac4fd3ad8711b0e7c4ed4",
 		"src/chat-activity.ts": "6ee731995ba9bfbb6c1e05f5405fc4bbf4bd97d801299eb6eda9fa0b1569e351",
 		"src/title-suggestion.ts": "5d3475c92f81814b4d852b55cd9f61220feba18e062477dac61eeaa962fd1148",
 		"assets/session-tasks.png": "1ba60df211ad2f5f1e2819765bb6a2015d50dee15e7de1f433d34a2bc1be0c9c",
-		"plugin.json": "175e31a40324eba8fd4dea09f3d885c9ee460efaa6b86ef36cd343dbd4d71b66"
+		"plugin.json": "8d39db1151818dc0b6c0237c82327c4eb7f61a86c98506c48ab934694fe6d96b"
 	}
 }

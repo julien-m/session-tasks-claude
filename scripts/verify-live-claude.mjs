@@ -92,12 +92,14 @@ const receipt = { nonce, sandbox: dir, model, codexCommit: lock.commit, checks: 
 try {
 	const registry = new DatabaseSync(join(codexHome, "state_5.sqlite"));
 	registry.exec(`CREATE TABLE projects (id TEXT PRIMARY KEY, name TEXT NOT NULL, metadata TEXT NOT NULL DEFAULT '{}', position INTEGER NOT NULL);
+		CREATE TABLE project_roots (project_id TEXT NOT NULL REFERENCES projects(id), path TEXT NOT NULL, position INTEGER NOT NULL, PRIMARY KEY(project_id, position));
 		CREATE TABLE threads (id TEXT PRIMARY KEY, cwd TEXT NOT NULL, project_id TEXT);`);
 	registry
 		.prepare("INSERT INTO projects(id,name,position) VALUES (?,?,1)")
 		.run(project, "Live witness project");
+	registry.prepare("INSERT INTO project_roots VALUES (?, ?, 0)").run(project, workdir);
 	const codexThread = randomUUID();
-	registry.prepare("INSERT INTO threads VALUES (?,?,?)").run(codexThread, workdir, project);
+	registry.prepare("INSERT INTO threads VALUES (?,?,NULL)").run(codexThread, workdir);
 	registry.close();
 
 	const codexHook = JSON.parse(
@@ -167,11 +169,6 @@ try {
 	});
 	await client.close();
 	receipt.seededInstructionIds = seeded;
-	execFileSync(
-		process.execPath,
-		[join(root, "dist", "session-tasks.mjs"), "link", "--root", workdir, "--project", project],
-		{ env },
-	);
 
 	// Session-specific variables of the calling Claude session must not leak into the child session.
 	const childEnv = Object.fromEntries(

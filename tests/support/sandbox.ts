@@ -22,6 +22,7 @@ export interface Sandbox {
 	env: Record<string, string>;
 	database: string;
 	addProject(name: string): string;
+	declareRoot(projectId: string, root: string, position?: number): void;
 	addCodexChat(projectId: string | null, cwd: string): string;
 	root(name: string): string;
 	hook(host: Host, input: object, extra?: Record<string, string>): Record<string, unknown>;
@@ -40,6 +41,7 @@ export function createSandbox(codexDist: string): Sandbox {
 	mkdirSync(codexHome, { recursive: true });
 	const registry = new DatabaseSync(join(codexHome, "state_5.sqlite"));
 	registry.exec(`CREATE TABLE projects (id TEXT PRIMARY KEY, name TEXT NOT NULL, metadata TEXT NOT NULL DEFAULT '{}', position INTEGER NOT NULL);
+		CREATE TABLE project_roots (project_id TEXT NOT NULL REFERENCES projects(id), path TEXT NOT NULL, position INTEGER NOT NULL, PRIMARY KEY(project_id, position));
 		CREATE TABLE threads (id TEXT PRIMARY KEY, cwd TEXT NOT NULL, project_id TEXT REFERENCES projects(id));`);
 	const env: Record<string, string> = {
 		PATH: process.env.PATH ?? "",
@@ -59,6 +61,9 @@ export function createSandbox(codexDist: string): Sandbox {
 			const id = randomUUID();
 			registry.prepare("INSERT INTO projects(id,name,position) VALUES (?,?,?)").run(id, name, ++position);
 			return id;
+		},
+		declareRoot(projectId, root, position = 0) {
+			registry.prepare("INSERT INTO project_roots VALUES (?, ?, ?)").run(projectId, root, position);
 		},
 		addCodexChat(projectId, cwd) {
 			const id = randomUUID();

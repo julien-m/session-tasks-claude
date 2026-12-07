@@ -81,7 +81,7 @@ describe("quick actions shared between Codex and Claude", () => {
 		sandbox = createSandbox(inject("codexDist"));
 		const project = sandbox.addProject("Action project");
 		const root = sandbox.root("repo");
-		sandbox.cli(["link", "--root", root, "--project", project]);
+		sandbox.declareRoot(project, root);
 		const scope = scopeOf(claudePrompt(randomUUID(), root, "hello"));
 		const claudeClient = await sandbox.connect("claude");
 		const actionId = randomUUID();
@@ -93,7 +93,7 @@ describe("quick actions shared between Codex and Claude", () => {
 		});
 
 		const codexClient = await sandbox.connect("codex");
-		const inProject = sandbox.addCodexChat(project, root);
+		const inProject = sandbox.addCodexChat(null, root);
 		const codexScope = scopeOf(
 			sandbox.hook("codex", {
 				hook_event_name: "UserPromptSubmit",

@@ -9,6 +9,7 @@ import { DatabaseSync } from "node:sqlite";
 import { localCodexProjects } from "../vendor/codex/src/codex-projects.ts";
 import { instructionProjectId } from "../vendor/codex/src/contract.ts";
 import { databasePath } from "../vendor/codex/src/runtime.ts";
+import { projectForClaudeRoot } from "./claude-projects.ts";
 import { hostStorePath, normalizeRoot, openHostStore } from "./host-store.ts";
 import { SUPPORTED_SCHEMA_VERSION } from "./schema-guard.ts";
 
@@ -59,11 +60,25 @@ export function runCli(args: string[], now = Date.now()): { exitCode: number; ou
 			}
 			case "unlink":
 				return { exitCode: 0, output: { root, unlinked: store.unlink(root) } };
-			case "suggest":
+			case "suggest": {
+				const registered = codex.projectsForRoot(root);
+				const counts = new Map(
+					registered?.length ? codex.list().map(({ id, chatCount }) => [id, chatCount]) : [],
+				);
 				return {
 					exitCode: 0,
-					output: { root, candidates: suggestions(root), linked: store.linkedProject(root) ?? null },
+					output: {
+						root,
+						candidates: registered?.length
+							? registered.map(({ id, name }) => ({ id, name, chats: counts.get(id) ?? 0 }))
+							: registered
+								? suggestions(root)
+								: [],
+						linked: store.linkedProject(root) ?? null,
+						resolvedProject: projectForClaudeRoot(codex, store, root) ?? null,
+					},
 				};
+			}
 			case "doctor": {
 				let schemaVersion: number | null = null;
 				if (existsSync(database)) {
@@ -89,6 +104,7 @@ export function runCli(args: string[], now = Date.now()): { exitCode: number; ou
 						root,
 						linkedProject: linked ?? null,
 						linkValid: linked ? projects.some(({ id }) => id === linked) : null,
+						resolvedProject: projectForClaudeRoot(codex, store, root) ?? null,
 					},
 				};
 			}
