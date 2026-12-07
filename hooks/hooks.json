@@ -1,0 +1,39 @@
+{
+	"description": "Session Tasks lifecycle hooks: board scope and saved instructions at session start, each prompt and turn end.",
+	"hooks": {
+		"SessionStart": [
+			{
+				"matcher": "startup|resume|clear|compact",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/claude-hook.mjs\"",
+						"timeout": 5
+					}
+				]
+			}
+		],
+		"UserPromptSubmit": [
+			{
+				"hooks": [
+					{
+						"type": "command",
+						"command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/claude-hook.mjs\"",
+						"timeout": 5
+					}
+				]
+			}
+		],
+		"Stop": [
+			{
+				"hooks": [
+					{
+						"type": "command",
+						"command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/claude-hook.mjs\"",
+						"timeout": 5
+					}
+				]
+			}
+		]
+	}
+}

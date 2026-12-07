@@ -1,0 +1,18 @@
+{
+	"name": "session-tasks-local",
+	"owner": {
+		"name": "Julien M"
+	},
+	"metadata": {
+		"description": "Local marketplace for the Session Tasks Claude Code plugin."
+	},
+	"plugins": [
+		{
+			"name": "session-tasks",
+			"description": "Per-chat task queue, saved instructions and quick actions shared with Codex.",
+			"version": "0.11.1",
+			"source": "./",
+			"category": "productivity"
+		}
+	]
+}

@@ -1,0 +1,36 @@
+{
+	"name": "session-tasks-claude",
+	"version": "0.11.1",
+	"description": "Session Tasks for Claude Code: shares the Codex Session Tasks queue, instructions and quick actions",
+	"type": "module",
+	"private": true,
+	"license": "ISC",
+	"scripts": {
+		"vendor:sync": "node scripts/sync-vendor.mjs",
+		"vendor:check": "node scripts/sync-vendor.mjs --check",
+		"typecheck": "tsc --noEmit",
+		"build": "node scripts/build.mjs",
+		"test": "npm run build && vitest run tests --testTimeout 20000",
+		"check": "biome check . && npm run typecheck && npm test",
+		"verify-live": "node scripts/verify-live-claude.mjs"
+	},
+	"dependencies": {
+		"@modelcontextprotocol/core": "2.4.0",
+		"@modelcontextprotocol/ext-apps": "2.0.3",
+		"@modelcontextprotocol/node": "2.1.2",
+		"@modelcontextprotocol/server": "2.4.0",
+		"markdown-it": "15.0.3",
+		"zod": "4.6.7"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.6.8",
+		"@modelcontextprotocol/client": "2.4.0",
+		"@types/node": "26.6.6",
+		"esbuild": "0.28.2",
+		"typescript": "7.0.2",
+		"vitest": "5.1.1"
+	},
+	"engines": {
+		"node": ">=22.18"
+	}
+}

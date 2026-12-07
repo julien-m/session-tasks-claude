@@ -1,0 +1,41 @@
+{
+	"repository": "/Users/julienm/projects/plugins/codex/session-tasks",
+	"commit": "db0166e05b1cc36582d9366611967011fd8ad431",
+	"version": "0.11.0",
+	"paths": [
+		"src/contract.ts",
+		"src/schema.ts",
+		"src/repository.ts",
+		"src/task-service.ts",
+		"src/quick-actions.ts",
+		"src/quick-actions-contract.ts",
+		"src/messages.ts",
+		"src/markdown-view.ts",
+		"src/codex-projects.ts",
+		"src/runtime.ts",
+		"src/hook.ts",
+		"src/mcp-tools.ts",
+		"src/chat-activity.ts",
+		"src/title-suggestion.ts",
+		"assets/session-tasks.png",
+		"plugin.json"
+	],
+	"files": {
+		"src/contract.ts": "07c0cbac051b736df42479438fb8f54bd7d2eb792b99e82fee571d5cc7e45ca6",
+		"src/schema.ts": "2dc551c0ac39bef1c343a80c991066ee07e7d934844a74bd1b824aa8fd0e4795",
+		"src/repository.ts": "37fd7e82799760b10de7c020bf053a36ffc2484a0c86e5925b0a84683c9520c1",
+		"src/task-service.ts": "f3fbd7b1161e60c2c4498bce61e916543a39746443d99f1a8fa52b2661d4dab0",
+		"src/quick-actions.ts": "f8b427d03fc377ba8dca3223be14f3555c0cb96c0fc4e19fc8c164b4c7aae7ae",
+		"src/quick-actions-contract.ts": "014dbcfb135bc7dfbda624609900d3331cf2774a97997292df89b6060e220951",
+		"src/messages.ts": "b4759ac6d74d400bd61e18eb5f8a0a1c233f7669c5e1a447e6625d2fff6dd021",
+		"src/markdown-view.ts": "7466315fc0d17d7afad172d4d8fc15f4cfdf445612708baefe512ed86d27310f",
+		"src/codex-projects.ts": "5b3057a43cbb00044faa1ad187f6e661e6dea0a98499522533e40452cb940312",
+		"src/runtime.ts": "55557be2be98e60078449b5e032a45596dfeea8a31026c49dc4298ea9b2a5d64",
+		"src/hook.ts": "7ea9f6270ff7d0fed2f7b5ddc7b1484c4bdc7d9962184c38f12a4c48b96d81c8",
+		"src/mcp-tools.ts": "08fee6e53dec926360651aec1750699e0ab4d018896ac4fd3ad8711b0e7c4ed4",
+		"src/chat-activity.ts": "6ee731995ba9bfbb6c1e05f5405fc4bbf4bd97d801299eb6eda9fa0b1569e351",
+		"src/title-suggestion.ts": "5d3475c92f81814b4d852b55cd9f61220feba18e062477dac61eeaa962fd1148",
+		"assets/session-tasks.png": "1ba60df211ad2f5f1e2819765bb6a2015d50dee15e7de1f433d34a2bc1be0c9c",
+		"plugin.json": "175e31a40324eba8fd4dea09f3d885c9ee460efaa6b86ef36cd343dbd4d71b66"
+	}
+}

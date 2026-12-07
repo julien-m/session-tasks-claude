@@ -1,0 +1,110 @@
+# Session Tasks for Claude Code
+
+Claude Code port of the Codex Session Tasks plugin (reference: Codex `session-tasks` 0.11.0, commit `db0166e05b1cc36582d9366611967011fd8ad431`). Version 0.11.1: 0.11.0 plus the ordered first-prompt checklist and upfront-loaded workflow tools.
+
+Claude Code and Codex share one task store: the per-chat queue, Notes, comments, verification evidence, saved instructions and quick actions. An instruction or action saved in one host is visible in the other with the same ID and the same original text. Nothing is copied or synchronized: both hosts open the same local SQLite database.
+
+Requirements: macOS, Node.js 22.18 or later on `PATH`, Claude Code 2.1.337 or later (tested version), and the same user account as Codex.
+
+## How it works
+
+- **Shared storage.** The plugin uses the database Codex uses: `~/Library/Application Support/Session Tasks/tasks.sqlite3`, or `SESSION_TASKS_DB` when set. The task, instruction, note, comment and action logic is the Codex code, vendored byte for byte in `vendor/codex/` and pinned in `vendor/codex-lock.json`.
+- **Host metadata.** `claude-host.sqlite3`, next to the shared database (or `SESSION_TASKS_CLAUDE_HOST_DB`), records only Claude session roots and explicit project links. It holds no tasks, instructions or actions.
+- **Chat isolation.** Each Claude session gets its own board, keyed `claude:<session_id>`. A resumed session (`claude --resume`) keeps its board. Chat-scoped instructions, actions, tasks and Notes of one chat never appear in another chat, in either host.
+- **Scope rules.** **Everywhere** instructions and global actions apply in every Claude session. **Selected projects** and **All projects except…** instructions, and project-restricted actions, apply in Claude only once the session's project root is explicitly linked to a Codex project. An unlinked session has no project, as a Codex chat without a project does. Scope is never widened implicitly.
+
+## Linking a project
+
+Codex projects remain the only project identities. Link a Claude project root to one of them from a terminal:
+
+```sh
+node <plugin>/dist/session-tasks.mjs suggest --root /path/to/repo           # proposes Codex projects whose chats ran in this root
+node <plugin>/dist/session-tasks.mjs link --root /path/to/repo --project <codex-project-id>
+node <plugin>/dist/session-tasks.mjs links                                  # lists the links
+node <plugin>/dist/session-tasks.mjs unlink --root /path/to/repo
+node <plugin>/dist/session-tasks.mjs doctor --root /path/to/repo            # database, schema, registry and link status
+```
+
+`<plugin>` is this checkout. `suggest` only proposes: nothing is linked until you run `link`. A link is checked against the Codex registry (`$CODEX_HOME/state_5.sqlite`, read-only) when you create it and each time it is used. If the project is deleted in Codex, the link no longer applies. The root is the Claude project directory (`CLAUDE_PROJECT_DIR`), compared after resolving symlinks.
+
+## Lifecycle hooks
+
+The hooks call the vendored Codex `taskHook`. Start, each-turn and finish instructions, their deduplication and the Stop limit therefore keep the Codex rules.
+
+| Claude event | Behavior |
+|---|---|
+| `SessionStart` (`startup`, `resume`) | Supplies the board scope. When start instructions apply, asks Claude to read them with `moment="start"` and apply them once. If the same instruction also applies to the turn, it is applied once. |
+| `SessionStart` (`clear`) | Treated as a new chat start (`startup`). |
+| `SessionStart` (`compact`) | Supplies the board scope again, without reapplying start instructions. |
+| `UserPromptSubmit` | Supplies the board, the task workflow and pending comments or edits. When each-turn instructions apply, asks Claude to read them fresh. Claude's `prompt_id` is the Codex `turn_id`. |
+| `Stop` | Asks Claude to finish queued work and review unread updates, at most 3 passes per turn while the board changes. Otherwise applies finish instructions once per turn. |
+
+Hook output never contains saved instruction, action or task text. Claude reads the original text through `session_tasks_instructions`.
+
+Claude may answer a prompt literally, whether it is one word or a plugin command, so the Claude wrapper ends the context with an ordered checklist that names the full tools. `SessionStart` records a pending start in `claude-host.sqlite3` when start instructions apply. The first `UserPromptSubmit` of the session consumes it and lists the steps in this order: 1) start instructions, 2) each-turn instructions, 3) the action code the user's own `/session-tasks:action` minted. Finish stays with the `Stop` hook. `resume` and `clear` set the pending start again, while `compact` does not. Codex deduplication still applies: an instruction that covers several moments is applied once. The 8 workflow tools the hooks name each turn (`instructions`, `list`, `add`, `claim`, `settle`, `note`, `add_note`, `confirm_action`) carry the documented `_meta["anthropic/alwaysLoad"]`. Claude Code then loads them upfront instead of deferring them behind tool search.
+
+## Claude surfaces
+
+| Codex surface | Claude Code equivalent |
+|---|---|
+| Agent MCP tools (`session_tasks_*`) | The same 24 tools, with the same names, schemas and descriptions, exposed as `mcp__plugin_session-tasks_session-tasks__<tool>`. |
+| Chat edit of an instruction (`session_tasks_get_instruction`, then `session_tasks_edit_instruction`) | Identical: explicit request, ID, text and audience revisions, in-place update that keeps assignments and moments, conflict on stale revisions, no duplicate. |
+| Quick action shortcut click | `/session-tasks:action <title or ID>`, typed by the user. Only that prompt mints a one-use code. Claude redeems it with `session_tasks_confirm_action`, which returns the saved text unchanged. Listing or saving an action never runs it. |
+| Action list in the panel | `/session-tasks:actions`, through the read-only `session_tasks_actions` tool (no text returned). |
+| **Resume** button | `/session-tasks:resume`. |
+| Native panel (`task_panel_*`), side-panel tab, `open_session_tasks`, MCP app message confirmations | No Claude equivalent. Not exposed: Claude Code has no MCP app panel, and these tools would let the model mint action codes or perform user-only operations. |
+| Background reformulation through the Codex CLI | Not run from Claude. Original text is saved and used unchanged. Codex shows the original until it reformulates. |
+
+## Install
+
+1. Build the plugin from this checkout:
+   ```sh
+   npm ci && npm run build
+   ```
+2. Add the local marketplace and install the plugin in Claude Code:
+   ```sh
+   claude plugin marketplace add /path/to/session-tasks
+   claude plugin install session-tasks@session-tasks-local
+   ```
+   Claude Code copies the plugin, including `dist/`, into its plugin cache. Rebuild and reinstall (`claude plugin update session-tasks@session-tasks-local`) after changes. Restart Claude Code, then check the hooks with `/hooks` and the tools with `/mcp`.
+3. Optional: link your project roots (see above).
+
+For a single session without installing: `claude --plugin-dir /path/to/session-tasks`.
+
+Once installed at user scope, the hooks run in every Claude Code session and use the shared personal database.
+
+## Uninstall
+
+```sh
+claude plugin uninstall session-tasks@session-tasks-local
+claude plugin marketplace remove session-tasks-local
+```
+
+Uninstalling leaves the shared database untouched; Codex keeps using it. `claude-host.sqlite3` (links and session roots) can be deleted afterwards.
+
+## Verification
+
+| Command (cwd: this checkout) | What it proves |
+|---|---|
+| `npm run check` | Formatting, types, build, and 14 tests against a temporary shared database. The tests use the real entry points of both hosts: Codex `hook.mjs` and `stdio-server.mjs`, rebuilt from the pinned commit with `git archive`, and Claude `dist/*.mjs`. |
+| `npm run vendor:check` | The vendored files match `vendor/codex-lock.json`. |
+| `npm run verify-live` | Seeds start, turn and finish instructions and a canary action through the Codex entry points into a temporary database, then runs an ephemeral `claude -p` session with `--plugin-dir`. It checks each moment's read (ID and exact text), the Notes witnesses, that the canary did not run, and that the personal database did not change. Costs one model run. |
+| `npm run verify-live -- --action` | Same setup; the prompt is `/session-tasks:action Witness action`. Checks the confirmed action and its witness. |
+| `npm run verify-live -- --installed --action` | Exercises the same first-prompt action with the plugin loaded from the active Claude installation, using a temporary Session Tasks database. |
+
+The tests need the Codex checkout named in `vendor/codex-lock.json` (override: `SESSION_TASKS_CODEX_REPO`), with its `node_modules` installed. They never write to it. The test and live environments set `SESSION_TASKS_CODEX_CLI=/usr/bin/false`, so the pinned Codex server never starts background Codex CLI reformulations.
+
+## Updating the vendored core
+
+Set the new commit in `vendor/codex-lock.json`, run `npm run vendor:sync`, then `npm run check`. `schema-guard.ts` refuses a shared database whose `user_version` is newer than the vendored schema, and the hook reports it in a system message. The surface test fails if a shared tool disappears or changes its schema.
+
+## Limitations
+
+- **Live application** of start and turn instructions still depends on the model following the hook context; only finish is enforced, by the `Stop` hook. Observed with Sonnet on 2026-12-07, with the final adapter (ordered checklist and tools loaded upfront):
+  - 3 of 3 runs with `/session-tasks:action` as the first prompt applied start, turn, action and finish once each, in that order, with no tool error.
+  - 1 of 1 run with a one-word prompt applied all three moments.
+
+  Before the fix, 1 of 2 runs with an action as the first prompt skipped the start instruction.
+- **Isolated Claude config.** Installation, hook dispatch and the MCP catalog can be tested in a disposable `CLAUDE_CONFIG_DIR`. Model runs also require a signed-in Claude profile. The `--installed` check uses the active profile and keeps the Session Tasks witnesses in a temporary database.
+- **No panel in Claude.** Validate, unblock, release claim, restore and panel task creation remain in the Codex panel; the tasks are visible to both hosts.
+- **Concurrent note appends.** If Claude appends twice to the same Notes revision, the second call gets `conflict` and must reread, as in Codex.
