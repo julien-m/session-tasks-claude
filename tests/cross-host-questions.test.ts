@@ -15,6 +15,8 @@ it.each(["legacy", "modern"] as const)(
 		const opened = hook("/session-tasks:questions");
 		const scope = scopeOf(opened);
 		expect(contextOf(opened)).toContain("The user opened saved Questions");
+		expect(contextOf(opened)).toContain("what remains uncertain");
+		expect(contextOf(opened)).toContain("what it unlocks");
 		expect(contextOf(opened)).toContain("This message requests a review of saved Questions");
 		expect(contextOf(opened)).not.toContain("receipt for turn");
 		const claude = await sandbox.connect("claude", {
@@ -26,21 +28,32 @@ it.each(["legacy", "modern"] as const)(
 		const otherId = randomUUID();
 		const name = "session_tasks_questions";
 		const base = { scope, locale: "fr" };
-		const title = "Quel type de pagination ?";
-		const reason = "Un curseur reste stable si la liste change.";
+		const title = "Comment charger la liste des clients ?";
+		const context =
+			"L’équipe doit choisir comment charger la liste avant de tester les exports.\n\nExemple illustratif · Alice charge une deuxième page après l’ajout d’un client. Son écran ne doit pas répéter une ligne. La fréquence des ajouts reste à mesurer.";
+		const reason = "Le curseur maintient un ordre stable si la liste change.";
+		const cursorImpact =
+			"L’intégrateur conserve la liste actuelle et envoie un jeton de reprise.\n\nL’export avance et la navigation impose un jeton.";
+		const numberedImpact =
+			"L’utilisateur saute directement à une page. Les ajouts en cours de navigation peuvent décaler les résultats.";
+		const simpleContext = "Le fuseau sert à afficher l’heure exacte sur les reçus de test.";
 		await call(claude, "session_tasks_question_add", {
 			scope,
 			questionId,
 			input: {
 				title,
-				options: [{ label: "Curseur" }, { label: "Numéro de page" }],
+				context,
+				options: [
+					{ label: "Curseur", description: cursorImpact },
+					{ label: "Numéro de page", description: numberedImpact },
+				],
 				recommendation: { option: 1, reason },
 			},
 		});
 		await call(claude, "session_tasks_question_add", {
 			scope,
 			questionId: otherId,
-			input: { title: "Lancer une migration ?", options: [] },
+			input: { title: "Quel fuseau utiliser pour les reçus de test ?", context: simpleContext, options: [] },
 		});
 		let dialog = "";
 		let choices: unknown;
@@ -72,7 +85,9 @@ it.each(["legacy", "modern"] as const)(
 			saved: "follow_up",
 			questionTitle: title,
 		});
-		expect(dialog).toContain(reason);
+		expect(dialog).toContain(`${title}\n\n${context}`);
+		expect(dialog).toContain(`Curseur\n${cursorImpact}\n\n2. Numéro de page\n${numberedImpact}`);
+		expect(dialog).toContain(`Recommandé · Curseur\nPourquoi · ${reason}`);
 		expect(choices).toMatchObject({
 			oneOf: expect.arrayContaining([{ const: "1", title: "Curseur · Recommandé" }]),
 		});
@@ -103,6 +118,11 @@ it.each(["legacy", "modern"] as const)(
 		expect(await call(claude, name, { ...base, questionId })).toEqual({ closed: true });
 		expect(dialog).toContain("Réponse validée · Curseur");
 		expect(await call(claude, name, { ...base, questionId: otherId })).toEqual({ closed: true });
+		expect(dialog).toContain(simpleContext);
+		expect(dialog).not.toContain("Recommandé");
+		expect(choices).toMatchObject({
+			oneOf: expect.arrayContaining([{ const: "custom", title: "Valider ma réponse libre" }]),
+		});
 		response = { action: "accept", content: { choice: "skip" } };
 		expect(await call(claude, name, { ...base, questionId: otherId })).toMatchObject({ skipped: true });
 		response = { action: "accept", content: { choice: "cancel" } };
@@ -110,7 +130,7 @@ it.each(["legacy", "modern"] as const)(
 		response = { action: "accept", content: { choice: "reopen" } };
 		expect(await call(claude, name, { ...base, questionId: otherId })).toMatchObject({ saved: "reopen" });
 
-		const prompt = "Oui, je valide cette migration.";
+		const prompt = "Utilise Europe/Paris pour les reçus de test.";
 		const receiptContext = contextOf(hook(prompt));
 		const quotedId = /receipt for turn "([^"]+)"/u.exec(receiptContext)?.[1];
 		expect(quotedId).toBeTruthy();

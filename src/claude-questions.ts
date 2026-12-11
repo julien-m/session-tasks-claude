@@ -149,8 +149,9 @@ function formParams(message: string, t: Copy, choices: Choice[], detail = false)
 
 function questionMessage(question: QuestionDetail, t: Copy): string {
 	const options = question.options.map(
-		({ position, label, description }) => `${position}. ${label}${description ? ` — ${description}` : ""}`,
+		({ position, label, description }) => `${position}. ${label}${description ? `\n${description}` : ""}`,
 	);
+	const recommended = question.options.find(({ position }) => position === question.recommendedOption);
 	const eventValue = (event: QuestionDetail["events"][number]) =>
 		[question.options.find(({ position }) => position === event.option)?.label, event.body]
 			.filter(Boolean)
@@ -169,11 +170,13 @@ function questionMessage(question: QuestionDetail, t: Copy): string {
 		question.context,
 		question.decision && `${t.decision} · ${eventValue(question.decision)}`,
 		...options,
-		question.reason && `${t.recommended} · ${question.recommendedOption}\n${t.reason} · ${question.reason}`,
+		recommended &&
+			question.reason &&
+			`${t.recommended} · ${recommended.label}\n${t.reason} · ${question.reason}`,
 		recent.length ? `${t.history}\n${recent.join("\n")}` : undefined,
 	]
 		.filter(Boolean)
-		.join("\n");
+		.join("\n\n");
 }
 
 function detail(
