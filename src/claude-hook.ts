@@ -181,7 +181,14 @@ export function claudeHook(
 			`Before your first reply in this session, even a one-word reply, call ${instructionsCall(scope, "start")} and apply the returned instructions once.`,
 		]);
 	}
-	if (input.hook_event_name === "Stop") return taskHook(runtime.service, base) as HookOutput;
+	if (input.hook_event_name === "Stop") {
+		const output = taskHook(runtime.service, base) as HookOutput;
+		if (output.decision !== "block" || !output.reason) return output;
+		return {
+			...output,
+			reason: `${toolNaming} ${output.reason} If there is nothing new to report, end without any text, including a one-word acknowledgement.`,
+		};
+	}
 	const scope = runtime.service.bind(thread);
 	// Hosts without prompt_id also omit it on Stop. Preserve the core reset for each new prompt.
 	if (!input.prompt_id) runtime.service.clearFinishCheckpoint(scope);
@@ -198,14 +205,14 @@ export function claudeHook(
 	}
 	const turn = prepend(output, [toolNaming, ...mapped.lines]);
 	const startPending = runtime.store.takeStartPending(thread) && hasEntries(runtime, scope, "start");
-	return append(
-		turn,
-		orderedSteps(scope, {
+	return append(turn, [
+		`For work tracked in Session Tasks, check ${TOOL_PREFIX}session_tasks_list silently before sending a final answer.`,
+		...orderedSteps(scope, {
 			start: startPending,
 			turn: hasEntries(runtime, scope, "turn"),
 			...(mapped.actionCode ? { actionCode: mapped.actionCode } : {}),
 		}),
-	);
+	]);
 }
 
 async function readStdin(): Promise<unknown> {

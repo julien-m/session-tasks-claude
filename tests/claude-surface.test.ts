@@ -108,14 +108,20 @@ describe("Claude plugin surface", () => {
 		sandbox = createSandbox(inject("codexDist"));
 		const session = randomUUID();
 		const turn = randomUUID();
-		const scope = scopeOf(
-			sandbox.hook("claude", {
-				hook_event_name: "UserPromptSubmit",
-				session_id: session,
-				prompt_id: turn,
-				prompt: "add a task",
-			}),
-		);
+		const submitted = sandbox.hook("claude", {
+			hook_event_name: "UserPromptSubmit",
+			session_id: session,
+			prompt_id: turn,
+			prompt: "add a task",
+		});
+		const scope = scopeOf(submitted);
+		expect(contextOf(submitted)).toContain("silently before sending a final answer");
+		const stop = {
+			hook_event_name: "Stop",
+			session_id: session,
+			prompt_id: turn,
+		};
+		expect(sandbox.hook("claude", stop)).toEqual({});
 		const claude = await sandbox.connect("claude");
 		await call(claude, "session_tasks_add", {
 			scope,
@@ -123,18 +129,18 @@ describe("Claude plugin surface", () => {
 			input: { title: "Write the README" },
 		});
 		const first = sandbox.hook("claude", {
-			hook_event_name: "Stop",
-			session_id: session,
-			prompt_id: turn,
+			...stop,
 			stop_hook_active: false,
 		});
 		expect(first.decision).toBe("block");
 		expect(String(first.reason)).toContain(`scope=${scope}`);
+		expect(String(first.reason)).toContain("Do not send a chat message about this check");
+		expect(String(first.reason)).toContain("Resume any unfinished authorized work");
+		expect(String(first.reason)).toContain("mcp__plugin_session-tasks_session-tasks__session_tasks_list");
+		expect(String(first.reason)).toContain("including a one-word acknowledgement");
 		expect(
 			sandbox.hook("claude", {
-				hook_event_name: "Stop",
-				session_id: session,
-				prompt_id: turn,
+				...stop,
 				stop_hook_active: true,
 			}),
 		).toEqual({});

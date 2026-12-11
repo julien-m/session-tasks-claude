@@ -25,6 +25,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
 const root = new URL("..", import.meta.url).pathname;
 const lock = JSON.parse(readFileSync(join(root, "vendor", "codex-lock.json"), "utf8"));
+const repository = process.env.SESSION_TASKS_CODEX_REPO ?? lock.repository;
 const args = process.argv.slice(2);
 const model = args.includes("--model") ? args[args.indexOf("--model") + 1] : "sonnet";
 const keep = args.includes("--keep");
@@ -77,11 +78,14 @@ function buildCodex() {
 		"-c",
 		'git -C "$1" archive "$2" | tar -x -C "$3"',
 		"sh",
-		lock.repository,
+		repository,
 		lock.commit,
 		build,
 	]);
-	execFileSync("ln", ["-s", join(lock.repository, "node_modules"), join(build, "node_modules")]);
+	for (const [path, revision] of Object.entries(lock.overrides ?? {})) {
+		writeFileSync(join(build, path), execFileSync("git", ["-C", repository, "show", `${revision}:${path}`]));
+	}
+	execFileSync("ln", ["-s", join(repository, "node_modules"), join(build, "node_modules")]);
 	execFileSync(process.execPath, ["scripts/build.mjs"], { cwd: build });
 	return build;
 }
@@ -182,7 +186,7 @@ try {
 		[
 			"-p",
 			prompt,
-			...(installed ? [] : ["--plugin-dir", root]),
+			...(installed ? [] : ["--plugin-dir", root, "--setting-sources", "project"]),
 			"--model",
 			model,
 			"--output-format",
@@ -233,10 +237,21 @@ try {
 				: [],
 		),
 	);
-	const firstText = events.findIndex(
+	const replyText = (event) =>
+		event.type === "assistant"
+			? event.message.content
+					.filter((item) => item.type === "text")
+					.map((item) => item.text.trim())
+					.filter(Boolean)
+					.join(" ")
+			: "";
+	const isReply = (event) => Boolean(replyText(event));
+	const firstText = events.findIndex(isReply);
+	const quietStop = events.findIndex(
 		(event) =>
-			event.type === "assistant" &&
-			event.message.content.some((item) => item.type === "text" && item.text.trim()),
+			event.hook_event === "Stop" &&
+			ours.includes(event) &&
+			String(event.output).includes("Do not send a chat message about this check"),
 	);
 	const prefix = "mcp__plugin_session-tasks_session-tasks__";
 	const ownUses = uses.filter((use) => use.name.startsWith(prefix));
@@ -289,6 +304,16 @@ try {
 		startReadBeforeFirstReply: Boolean(reads.start) && (firstText < 0 || reads.start.index < firstText),
 		turnReadBeforeFirstReply: Boolean(reads.turn) && (firstText < 0 || reads.turn.index < firstText),
 		finishReadWithExactText: Boolean(reads.finish),
+		...(!actionMode && !args.includes("--prompt")
+			? {
+					quietStopAfterReply:
+						firstText >= 0 &&
+						quietStop > firstText &&
+						replyText(events[firstText]) === "READY" &&
+						(reads.finish?.index ?? -1) > quietStop &&
+						!events.slice(quietStop + 1).some(isReply),
+				}
+			: {}),
 		startWitness: at("START") >= 0,
 		turnWitness: at("TURN") >= 0,
 		finishWitness: at("FINISH") >= 0,

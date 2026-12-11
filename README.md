@@ -39,7 +39,7 @@ The hooks call the vendored Codex `taskHook`. Start, each-turn and finish instru
 | `SessionStart` (`clear`) | Treated as a new chat start (`startup`). |
 | `SessionStart` (`compact`) | Supplies the board scope again, without reapplying start instructions. |
 | `UserPromptSubmit` | Supplies the board, the task workflow and pending comments or edits. When each-turn instructions apply, asks Claude to read them fresh. Claude's `prompt_id` is the Codex `turn_id`. |
-| `Stop` | Asks Claude to finish queued work and review unread updates, at most 3 passes per turn while the board changes. Otherwise applies finish instructions once per turn. |
+| `Stop` | Asks Claude to review the board silently and resume authorized work, at most 3 passes per turn while the board changes. Otherwise applies finish instructions once per turn. Claude reports a result or blocker when the user still needs one. |
 
 Hook output never contains saved instruction, action or task text. Claude reads the original text through `session_tasks_instructions`.
 
@@ -90,7 +90,7 @@ Uninstalling leaves the shared database untouched; Codex keeps using it. `claude
 |---|---|
 | `npm run check` | Formatting, types, build, and tests against a temporary shared database. The tests use the real entry points of both hosts: Codex `hook.mjs` and `stdio-server.mjs`, rebuilt from the pinned commit and any lock overrides, and Claude `dist/*.mjs`. |
 | `npm run vendor:check` | The vendored files match `vendor/codex-lock.json`. |
-| `npm run verify-live` | Seeds start, turn and finish instructions and a canary action through the Codex entry points into a temporary database, then runs an ephemeral `claude -p` session with `--plugin-dir`. It checks each moment's read (ID and exact text), the Notes witnesses, that the canary did not run, and that the personal database did not change. Costs one model run. |
+| `npm run verify-live` | Seeds start, turn and finish instructions and a canary action through the Codex entry points into a temporary database, then runs an ephemeral `claude -p` session with `--plugin-dir`. It checks each moment's read (ID and exact text), the Notes witnesses, that `Stop` produces no second reply in the default case, that the canary did not run, and that the personal database did not change. Costs one model run. |
 | `npm run verify-live -- --action` | Same setup; the prompt is `/session-tasks:action Witness action`. Checks the confirmed action and its witness. |
 | `npm run verify-live -- --installed --action` | Exercises the same first-prompt action with the plugin loaded from the active Claude installation, using a temporary Session Tasks database. |
 

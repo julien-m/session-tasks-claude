@@ -156,6 +156,7 @@ describe("instructions shared between Codex and Claude", () => {
 		const finish = claudeStop(session, root, turnId);
 		expect(finish.decision).toBe("block");
 		expect(String(finish.reason)).toContain(`moment="finish"`);
+		expect(String(finish.reason)).toContain("Do not send a chat message about this check");
 		expect(claudeStop(session, root, turnId, true)).toEqual({});
 		expect(claudeStop(session, root, turnId, false)).toEqual({});
 		const nextTurn = randomUUID();
