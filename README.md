@@ -114,6 +114,10 @@ The Claude hook asks the assistant to save every question that expects your answ
 
 Claude Code uses its native MCP forms for Questions. The Codex graphical side panel is specific to Codex Desktop. A Claude client without form support can still list and answer the saved questions in chat.
 
+Say “Choose A for every pending question” to save the first displayed choice across the entire pending set on the same board. Missing choices and stale targets stop the whole batch. In chat, you can edit a pending question, remove or restore a question, and inspect its revision history.
+
+You can also ask to edit or remove a specific passage in Notes, clear the whole note, or restore a saved version. Tasks can be edited, cancelled and restored from chat. Archived questions and cancelled tasks keep their history.
+
 ## Updating the vendored core
 
 The lock keeps the project-root resolver at its published recognition commit until it is part of the shared core release. The other files use the core release commit. Set the new commit in `vendor/codex-lock.json`, run `npm run vendor:sync`, then `npm run check`. `schema-guard.ts` refuses a shared database whose `user_version` is newer than the vendored schema, and the hook reports it in a system message. The surface test fails if a shared tool disappears or changes its schema.

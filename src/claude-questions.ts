@@ -232,7 +232,7 @@ function detail(
 				if (!text.success) return { error: "answer_required", questionId: question.id };
 				mutation = { kind: choice === "follow_up" ? "follow_up" : "validate", body: text.data };
 			}
-			questions.userEvent(scope, question.id, eventId, question.lifecycle, mutation);
+			questions.userEvent(scope, question.id, eventId, question.lifecycle, mutation, question.revision);
 			return {
 				saved: mutation.kind,
 				questionTitle: question.title,
@@ -286,14 +286,12 @@ export function registerQuestions(server: McpServer, questions: Questions): void
 				}
 				const t = copy[input.locale];
 				const eventId = randomUUID();
-				const form = input.questionId
-					? detail(
-							questions,
-							input.scope,
-							questions.get(input.scope, input.questionId, input.before),
-							t,
-							eventId,
-						)
+				const question = input.questionId
+					? questions.get(input.scope, input.questionId, input.before)
+					: undefined;
+				if (question?.archived) return result({ error: "question_archived" }, true);
+				const form = question
+					? detail(questions, input.scope, question, t, eventId)
 					: browse(questions, input, t);
 				if (context.mcpReq.envelope) {
 					const now = Date.now();

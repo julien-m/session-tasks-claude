@@ -1,7 +1,7 @@
 {
 	"name": "session-tasks",
 	"displayName": "Session Tasks",
-	"version": "0.14.1",
+	"version": "0.15.0",
 	"description": "Session Tasks for Claude Code: the per-chat task queue, saved instructions and quick actions shared with Codex through the same local database.",
 	"author": {
 		"name": "Julien M"

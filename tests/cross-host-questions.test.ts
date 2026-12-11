@@ -160,3 +160,133 @@ it.each(["legacy", "modern"] as const)(
 		);
 	},
 );
+
+it("should manage saved items and record an all-or-nothing batch through Claude's chat tools", async () => {
+	sandbox = createSandbox(inject("codexDist"));
+	const session_id = randomUUID();
+	const start = sandbox.hook("claude", { hook_event_name: "SessionStart", session_id, source: "startup" });
+	const scope = scopeOf(start);
+	const claude = await sandbox.connect("claude");
+	const codex = await sandbox.connect("codex");
+	const firstId = randomUUID();
+	const secondId = randomUUID();
+	const question = {
+		title: "Lancer le test ?",
+		options: [{ label: "Oui" }],
+		recommendation: { option: 1, reason: "Il couvre la régression." },
+	};
+	await call(claude, "session_tasks_question_add", { scope, questionId: firstId, input: question });
+	await call(claude, "session_tasks_question_add", {
+		scope,
+		questionId: secondId,
+		input: { title: "Quel fuseau ?", options: [] },
+	});
+	const turnId = randomUUID();
+	const prompt = "Mets A pour chaque question en attente.";
+	const submitted = sandbox.hook("claude", {
+		hook_event_name: "UserPromptSubmit",
+		session_id,
+		prompt_id: turnId,
+		prompt,
+	});
+	expect(contextOf(submitted)).toContain("session_tasks_question_answer_batch");
+	const input = {
+		turnId,
+		prompt,
+		quote: prompt,
+		option: 1,
+		allPending: true,
+		targets: [firstId, secondId].map((questionId) => ({ questionId, lifecycle: 0, revision: 0 })),
+	};
+	expect(await call(claude, "session_tasks_question_answer_batch", { scope, input })).toMatchObject({
+		applied: false,
+		conflicts: [{ questionId: secondId, reason: "missing_choice" }],
+	});
+	expect(await call(codex, "task_panel_question", { scope, questionId: firstId })).toMatchObject({
+		status: "pending",
+	});
+	const managed = await call<{ revision: number }>(claude, "session_tasks_question_manage", {
+		scope,
+		questionId: secondId,
+		revision: 0,
+		lifecycle: 0,
+		input: { kind: "edit", question: { ...question, title: "Utiliser Europe/Paris ?" } },
+	});
+	input.targets[1] = { questionId: secondId, lifecycle: 0, revision: managed.revision };
+	expect(await call(claude, "session_tasks_question_answer_batch", { scope, input })).toMatchObject({
+		applied: true,
+		questions: [{ questionId: firstId }, { questionId: secondId }],
+	});
+	const decided = await call<{ lifecycle: number; revision: number }>(codex, "task_panel_question", {
+		scope,
+		questionId: secondId,
+	});
+	const removed = await call<{ revision: number }>(claude, "session_tasks_question_manage", {
+		scope,
+		questionId: secondId,
+		revision: decided.revision,
+		lifecycle: decided.lifecycle,
+		input: { kind: "archive" },
+	});
+	expect(await call(claude, "session_tasks_question_list", { scope, archived: true })).toMatchObject({
+		items: [{ id: secondId, archived: true }],
+	});
+	expect(
+		await call(claude, "session_tasks_question_manage", {
+			scope,
+			questionId: secondId,
+			revision: removed.revision,
+			lifecycle: decided.lifecycle,
+			input: { kind: "restore" },
+		}),
+	).toMatchObject({ status: "validated", decision: { option: 1 } });
+
+	const added = await call<{ revision: number }>(claude, "session_tasks_add_note", {
+		scope,
+		expectedRevision: 0,
+		body: "Conserver. Retirer.",
+	});
+	const edited = await call<{ revision: number }>(claude, "session_tasks_note_change", {
+		scope,
+		expectedRevision: added.revision,
+		input: { kind: "replace", exact: " Retirer.", replacement: "" },
+	});
+	expect(await call(codex, "session_tasks_note", { scope })).toMatchObject({ body: "Conserver." });
+	const cleared = await call<{ revision: number }>(claude, "session_tasks_note_change", {
+		scope,
+		expectedRevision: edited.revision,
+		input: { kind: "clear" },
+	});
+	expect(
+		await call(claude, "session_tasks_note_change", {
+			scope,
+			expectedRevision: cleared.revision,
+			input: { kind: "restore", fromRevision: added.revision },
+		}),
+	).toMatchObject({ body: "Conserver. Retirer." });
+
+	const taskId = randomUUID();
+	const task = await call<{ revision: number; serial: number }>(claude, "session_tasks_add", {
+		scope,
+		taskId,
+		input: { title: "Tâche de recette" },
+	});
+	const updated = await call<{ serial: number }>(claude, "session_tasks_edit", {
+		scope,
+		taskId,
+		expectedRevision: task.revision,
+		input: { title: "Tâche modifiée" },
+	});
+	const cancelled = await call<{ serial: number }>(claude, "session_tasks_cancel", {
+		scope,
+		taskId,
+		expectedSerial: updated.serial,
+	});
+	expect(
+		await call(claude, "session_tasks_restore", {
+			scope,
+			taskId,
+			expectedSerial: cancelled.serial,
+		}),
+	).toMatchObject({ title: "Tâche modifiée", state: "queued" });
+});
