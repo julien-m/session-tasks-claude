@@ -96,6 +96,14 @@ Uninstalling leaves the shared database untouched; Codex keeps using it. `claude
 
 The tests need the Codex checkout named in `vendor/codex-lock.json` (override: `SESSION_TASKS_CODEX_REPO`), with its `node_modules` installed. They never write to it. The test and live environments set `SESSION_TASKS_CODEX_CLI=/usr/bin/false`, so the pinned Codex server never starts background Codex CLI reformulations.
 
+## Instruction cadence
+
+Set a cadence when creating an instruction with the Claude plugin, or ask Claude to change the cadence of a saved instruction. For example, “Apply my documentation reminder every three turns.” Omit the cadence for the existing behavior, or set it to 1 to restore every turn.
+
+A cadence of 3 uses user turns 1, 4, 7 and so on. The counter belongs to the current chat, starts at its first user turn after upgrading, and survives resuming the session. Replaying a hook with the same turn ID does not advance it. The startup and end-of-turn moments are independent.
+
+To inspect the cadence before requesting a change, run /session-tasks:instruction-cadence. The command can list the instructions that apply to the current chat, including those which are between scheduled turns, and change a cadence when you identify the instruction and give a number.
+
 ## Questions
 
 Run `/session-tasks:questions` to open the saved questions for the current Claude Code session. The list shows the number awaiting an answer and keeps the selected **All**, **To answer**, or **Answered** filter when reopened. Cancelled questions remain visible in **All**.

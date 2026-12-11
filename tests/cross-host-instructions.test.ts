@@ -178,6 +178,65 @@ describe("instructions shared between Codex and Claude", () => {
 		expect(existsSync(canary)).toBe(false);
 	});
 
+	it("should apply the same persisted cadence in Claude and Codex and leave finish independent", async () => {
+		sandbox = createSandbox(inject("codexDist"));
+		const session = randomUUID();
+		const root = sandbox.root("cadence");
+		const scope = scopeOf(claudeStart(session, root));
+		let claude = await sandbox.connect("claude");
+		const codex = await sandbox.connect("codex");
+		const entryId = randomUUID();
+		const body = "Review documentation periodically.";
+		await call(claude, "session_tasks_add_instruction", {
+			scope,
+			entryId,
+			body,
+			targets: [{ kind: "chat" }],
+			moments: ["turn", "finish"],
+			locale: "en",
+		});
+		const { instruction } = await call<{ instruction: { revision: number; audienceRevision: string } }>(
+			claude,
+			"session_tasks_get_instruction",
+			{ scope, entryId },
+		);
+		await call(claude, "session_tasks_set_instruction_cadence", {
+			scope,
+			entryId,
+			turnInterval: 3,
+			expectedRevision: instruction.revision,
+			expectedAudienceRevision: instruction.audienceRevision,
+		});
+		const read = async (client: typeof claude, includeDeferred = false) =>
+			(
+				await call<{ instructions: { id: string; turnInterval?: number }[] }>(
+					client,
+					"session_tasks_instructions",
+					{ scope, moment: "turn", includeDeferred },
+				)
+			).instructions;
+		expect(await read(claude)).toEqual([]);
+		expect(await read(claude, true)).toMatchObject([{ id: entryId, turnInterval: 3 }]);
+		for (let index = 0; index < 7; index++) {
+			if (index === 2) {
+				await claude.close();
+				claude = await sandbox.connect("claude");
+				expect(scopeOf(claudeStart(session, root, "resume"))).toBe(scope);
+			}
+			const turnId = randomUUID();
+			const context = contextOf(claudePrompt(session, root, turnId));
+			const due = index % 3 === 0;
+			expect(context.includes(`session_tasks_instructions with {"scope":"${scope}","moment":"turn"}`)).toBe(
+				due,
+			);
+			expect(await read(claude)).toEqual(await read(codex));
+			expect((await read(claude)).map(({ id }) => id)).toEqual(due ? [entryId] : []);
+			claudePrompt(session, root, turnId);
+			expect((await read(claude)).map(({ id }) => id)).toEqual(due ? [entryId] : []);
+			expect(String(claudeStop(session, root, turnId).reason)).toContain('moment="finish"');
+		}
+	});
+
 	it("should keep project and all-except instructions away from an unlinked Claude session while global ones apply", async () => {
 		sandbox = createSandbox(inject("codexDist"));
 		const project = sandbox.addProject("Included project");

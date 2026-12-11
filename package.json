@@ -1,6 +1,6 @@
 {
 	"name": "session-tasks-claude",
-	"version": "0.13.0",
+	"version": "0.14.0",
 	"description": "Session Tasks for Claude Code: shares the Codex Session Tasks queue, instructions and quick actions",
 	"type": "module",
 	"private": true,

@@ -23,6 +23,7 @@ export const SHARED_AGENT_TOOLS = [
 	"session_tasks_instruction_projects",
 	"session_tasks_get_instruction",
 	"session_tasks_edit_instruction",
+	"session_tasks_set_instruction_cadence",
 	"session_tasks_add_instruction",
 	"session_tasks_move",
 	"session_tasks_edit",
