@@ -3,9 +3,11 @@
  * finish instructions, deduplication and the three-pass Stop limit keep the Codex semantics. Saved instruction
  * and action text never enters the hook output.
  */
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { taskHook } from "../vendor/codex/src/hook.ts";
 import { catalog } from "../vendor/codex/src/messages.ts";
+import { questionWake, questionWorkflow } from "../vendor/codex/src/questions-contract.ts";
 import { quickActionCodePrefix, quickActionTitlePrefix } from "../vendor/codex/src/quick-actions-contract.ts";
 import { claudeThreadId } from "./claude-projects.ts";
 import type { ClaudeRuntime } from "./claude-runtime.ts";
@@ -26,6 +28,7 @@ type ClaudeInput = z.infer<typeof claudeInput>;
 
 export const ACTION_COMMAND = "/session-tasks:action";
 export const RESUME_COMMAND = "/session-tasks:resume";
+const QUESTIONS_COMMAND = "/session-tasks:questions";
 const MAX_HOOK_INPUT_BYTES = 1024 * 1024;
 const toolNaming = `Session Tasks tools are the MCP tools named ${TOOL_PREFIX}<tool> (for example ${TOOL_PREFIX}session_tasks_list); load them with tool search when they are deferred.`;
 
@@ -107,6 +110,13 @@ function userPrompt(
 	prompt: string,
 ): { prompt: string; lines: string[]; actionCode?: string } {
 	const typed = prompt.trim();
+	if (typed === QUESTIONS_COMMAND)
+		return {
+			prompt: questionWake,
+			lines: [
+				`The user opened saved Questions. List or open them with ${TOOL_PREFIX}session_tasks_questions using scope=${scope}. This command does not ask a new question.`,
+			],
+		};
 	if (typed === RESUME_COMMAND) return { prompt: catalog("en").resumePrompt, lines: [] };
 	if (typed !== ACTION_COMMAND && !typed.startsWith(`${ACTION_COMMAND} `)) return { prompt, lines: [] };
 	const reference = typed.slice(ACTION_COMMAND.length).trim();
@@ -143,7 +153,11 @@ export function claudeHook(
 	const base = {
 		hook_event_name: input.hook_event_name,
 		session_id: thread,
-		...(input.prompt_id ? { turn_id: input.prompt_id } : {}),
+		...(input.prompt_id
+			? { turn_id: input.prompt_id }
+			: input.hook_event_name === "UserPromptSubmit"
+				? { turn_id: randomUUID() }
+				: {}),
 		...(input.stop_hook_active !== undefined ? { stop_hook_active: input.stop_hook_active } : {}),
 	};
 	if (input.hook_event_name === "SessionStart") {
@@ -169,11 +183,20 @@ export function claudeHook(
 	}
 	if (input.hook_event_name === "Stop") return taskHook(runtime.service, base) as HookOutput;
 	const scope = runtime.service.bind(thread);
+	// Hosts without prompt_id also omit it on Stop. Preserve the core reset for each new prompt.
+	if (!input.prompt_id) runtime.service.clearFinishCheckpoint(scope);
 	const mapped = userPrompt(runtime, scope, input.prompt ?? "");
-	const turn = prepend(taskHook(runtime.service, { ...base, prompt: mapped.prompt }) as HookOutput, [
-		toolNaming,
-		...mapped.lines,
-	]);
+	const output = taskHook(runtime.service, { ...base, prompt: mapped.prompt }) as HookOutput;
+	if (output.hookSpecificOutput) {
+		output.hookSpecificOutput.additionalContext = output.hookSpecificOutput.additionalContext.replace(
+			questionWorkflow,
+			questionWorkflow.replace(
+				"Tell the user it is in Session Tasks → Questions.",
+				`Tell the user they can find it with ${QUESTIONS_COMMAND}.`,
+			),
+		);
+	}
+	const turn = prepend(output, [toolNaming, ...mapped.lines]);
 	const startPending = runtime.store.takeStartPending(thread) && hasEntries(runtime, scope, "start");
 	return append(
 		turn,

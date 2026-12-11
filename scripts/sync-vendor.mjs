@@ -19,7 +19,8 @@ for (const path of lock.paths) {
 		if (actual !== lock.files[path]) drift.push(`${path}: vendored copy differs from lock`);
 		continue;
 	}
-	const bytes = execFileSync("git", ["-C", source, "show", `${lock.commit}:${path}`], {
+	const commit = lock.overrides?.[path] ?? lock.commit;
+	const bytes = execFileSync("git", ["-C", source, "show", `${commit}:${path}`], {
 		maxBuffer: 64 * 1024 * 1024,
 	});
 	mkdirSync(dirname(target), { recursive: true });

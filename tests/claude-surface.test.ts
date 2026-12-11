@@ -19,12 +19,13 @@ describe("Claude plugin surface", () => {
 			const vendored = readFileSync(join(pluginRoot, "vendor", "codex", path));
 			const digest = createHash("sha256").update(vendored).digest("hex");
 			expect(digest, path).toBe((lock.files as Record<string, string>)[path]);
-			const pinned = execFileSync("git", ["-C", lock.repository, "show", `${lock.commit}:${path}`]);
+			const commit = (lock.overrides as Record<string, string>)[path] ?? lock.commit;
+			const pinned = execFileSync("git", ["-C", lock.repository, "show", `${commit}:${path}`]);
 			expect(Buffer.compare(vendored, pinned), path).toBe(0);
 		}
 	});
 
-	it("should expose exactly the shared agent tools with Codex schemas, plus the read-only action list", async () => {
+	it("should expose exactly the shared agent tools with Codex schemas, plus the Claude-specific action list and Questions dialog", async () => {
 		sandbox = createSandbox(inject("codexDist"));
 		const claude = await sandbox.connect("claude");
 		const codex = await sandbox.connect("codex");
@@ -41,13 +42,16 @@ describe("Claude plugin surface", () => {
 				{ description: tool.description, inputSchema: tool.inputSchema, annotations: tool.annotations },
 				tool.name,
 			).toEqual({
-				description: original?.description,
+				description: tool.name === "session_tasks_question_add" ? tool.description : original?.description,
 				inputSchema: original?.inputSchema,
 				annotations: original?.annotations,
 			});
 		}
 		expect(claudeTools.find(({ name }) => name === "session_tasks_actions")?.annotations?.readOnlyHint).toBe(
 			true,
+		);
+		expect(claudeTools.find(({ name }) => name === "session_tasks_question_add")?.description).toContain(
+			"/session-tasks:questions",
 		);
 		expect((await claude.listResources()).resources).toEqual([]);
 		const upfront = claudeTools

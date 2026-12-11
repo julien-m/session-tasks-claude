@@ -10,7 +10,7 @@
 		{
 			"name": "session-tasks",
 			"description": "Per-chat task queue, saved instructions and quick actions shared with Codex.",
-			"version": "0.12.0",
+			"version": "0.13.0",
 			"source": "./",
 			"category": "productivity"
 		}

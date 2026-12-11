@@ -162,6 +162,14 @@ describe("instructions shared between Codex and Claude", () => {
 		claudePrompt(session, root, nextTurn);
 		expect(claudeStop(session, root, nextTurn).decision).toBe("block");
 
+		// Native client events can omit prompt_id on both lifecycle hooks.
+		for (const prompt of ["First native prompt", "Second native prompt"]) {
+			sandbox.hook("claude", { hook_event_name: "UserPromptSubmit", session_id: session, cwd: root, prompt });
+			const stop = { hook_event_name: "Stop", session_id: session, cwd: root };
+			expect(String(sandbox.hook("claude", stop).reason)).toContain('moment="finish"');
+			expect(sandbox.hook("claude", stop)).toEqual({});
+		}
+
 		const resumed = claudeStart(session, root, "resume");
 		expect(scopeOf(resumed)).toBe(scope);
 		expect(contextOf(resumed)).toContain('moment="start"');

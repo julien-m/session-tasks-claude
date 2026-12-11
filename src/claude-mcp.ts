@@ -3,12 +3,13 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { id } from "../vendor/codex/src/contract.ts";
 import { createTaskMcp } from "../vendor/codex/src/mcp-tools.ts";
+import { registerQuestions } from "./claude-questions.ts";
 import type { ClaudeRuntime } from "./claude-runtime.ts";
 import { ALWAYS_LOADED_TOOLS, SHARED_AGENT_TOOLS } from "./claude-surface.ts";
 
 interface Removable {
 	remove(): void;
-	update(updates: { _meta?: Record<string, unknown> }): void;
+	update(updates: { _meta?: Record<string, unknown>; description?: string }): void;
 	_meta?: Record<string, unknown>;
 }
 /** The SDK keeps registrations in these maps; each entry exposes remove(). */
@@ -31,6 +32,10 @@ function prune(server: McpServer): void {
 		const tool = registry._registeredTools[name];
 		tool?.update({ _meta: { ...tool._meta, "anthropic/alwaysLoad": true } });
 	}
+	registry._registeredTools.session_tasks_question_add?.update({
+		description:
+			"Before asking any question that needs a user answer, save it in this chat. Reuse its UUID on retry. Options can be empty for free text. Otherwise include a one-based recommended option and why. Present it in chat or open its native form with session_tasks_questions. Tell the user they can reopen it with /session-tasks:questions. Wait for explicit validation.",
+	});
 	for (const entry of Object.values(registry._registeredResources)) entry.remove();
 	for (const entry of Object.values(registry._registeredResourceTemplates)) entry.remove();
 }
@@ -38,6 +43,7 @@ function prune(server: McpServer): void {
 export function createClaudeMcp(runtime: ClaudeRuntime, version: string): McpServer {
 	const server = createTaskMcp(runtime.service, "", version, runtime.actions);
 	prune(server);
+	registerQuestions(server, runtime.service.questions);
 	server.registerTool(
 		"session_tasks_actions",
 		{

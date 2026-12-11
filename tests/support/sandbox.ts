@@ -1,7 +1,7 @@
 /** Disposable shared database, Codex registry fixture and real entry points for both hosts. */
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -27,7 +27,7 @@ export interface Sandbox {
 	root(name: string): string;
 	hook(host: Host, input: object, extra?: Record<string, string>): Record<string, unknown>;
 	cli(args: string[]): { exitCode: number; output: Record<string, unknown> };
-	connect(host: Host): Promise<Client>;
+	connect(host: Host, options?: ConstructorParameters<typeof Client>[1]): Promise<Client>;
 	query<T>(sql: string, ...params: (string | number)[]): T[];
 	dispose(): Promise<void>;
 }
@@ -94,9 +94,9 @@ export function createSandbox(codexDist: string): Sandbox {
 				return { exitCode: failed.status, output: JSON.parse(failed.stdout) };
 			}
 		},
-		async connect(host) {
+		async connect(host, options) {
 			const entry = host === "codex" ? join(codexDist, "stdio-server.mjs") : claudeEntry.mcp;
-			const client = new Client({ name: `session-tasks-${host}-test`, version: "0.0.0" });
+			const client = new Client({ name: `session-tasks-${host}-test`, version: "0.0.0" }, options);
 			await client.connect(
 				new StdioClientTransport({ command: process.execPath, args: [entry], env, stderr: "pipe" }),
 			);
@@ -144,9 +144,16 @@ export function scopeOf(output: Record<string, unknown>): string {
 }
 
 /** Builds the pinned Codex commit's real entry points with its own build script, outside the Codex checkout. */
-export function buildPinnedCodex(repository: string, commit: string): string {
+export function buildPinnedCodex(
+	repository: string,
+	commit: string,
+	overrides: Record<string, string> = {},
+): string {
 	const dir = mkdtempSync(join(tmpdir(), "session-tasks-codex-"));
 	execFileSync("sh", ["-c", 'git -C "$1" archive "$2" | tar -x -C "$3"', "sh", repository, commit, dir]);
+	for (const [path, revision] of Object.entries(overrides)) {
+		writeFileSync(join(dir, path), execFileSync("git", ["-C", repository, "show", `${revision}:${path}`]));
+	}
 	execFileSync("ln", ["-s", join(repository, "node_modules"), join(dir, "node_modules")]);
 	execFileSync(process.execPath, ["scripts/build.mjs"], { cwd: dir });
 	return join(dir, "dist");

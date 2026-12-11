@@ -32,10 +32,17 @@ export const SHARED_AGENT_TOOLS = [
 	"session_tasks_comment",
 	"session_tasks_comments",
 	"session_tasks_attachment",
+	"session_tasks_question_add",
+	"session_tasks_question_list",
+	"session_tasks_question_get",
+	"session_tasks_question_record_chat",
+	"session_tasks_question_pending",
+	"session_tasks_question_reply",
+	"session_tasks_question_ack",
 ] as const;
 
-/** Claude-only, read-only replacement for the Codex panel's action shortcuts. */
-export const CLAUDE_ONLY_TOOLS = ["session_tasks_actions"] as const;
+/** Claude-only access to the saved quick actions and the native Questions dialog. */
+export const CLAUDE_ONLY_TOOLS = ["session_tasks_actions", "session_tasks_questions"] as const;
 
 /** Tools the hooks name on every turn; loaded upfront so Claude does not call them before their schema is known. */
 export const ALWAYS_LOADED_TOOLS = [
@@ -47,4 +54,6 @@ export const ALWAYS_LOADED_TOOLS = [
 	"session_tasks_note",
 	"session_tasks_add_note",
 	"session_tasks_confirm_action",
+	"session_tasks_question_add",
+	"session_tasks_question_pending",
 ] as const satisfies readonly (typeof SHARED_AGENT_TOOLS)[number][];
