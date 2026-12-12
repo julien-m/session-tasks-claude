@@ -132,6 +132,8 @@ it.each(["legacy", "modern"] as const)(
 
 		const prompt = "Utilise Europe/Paris pour les reçus de test.";
 		const receiptContext = contextOf(hook(prompt));
+		expect(receiptContext).toContain("before replying in chat or acting on the decision");
+		expect(receiptContext).toContain("check that each targeted answer was saved");
 		const quotedId = /receipt for turn "([^"]+)"/u.exec(receiptContext)?.[1];
 		expect(quotedId).toBeTruthy();
 		const question = await call<{ lifecycle: number }>(claude, "session_tasks_question_get", {
@@ -146,6 +148,39 @@ it.each(["legacy", "modern"] as const)(
 		expect(await call(codex, "task_panel_question", { scope, questionId: otherId })).toMatchObject({
 			status: "validated",
 			decision: { body: prompt },
+		});
+		expect(await call(codex, "task_panel_questions", { scope, status: "pending" })).toMatchObject({
+			items: [],
+			pending: 0,
+		});
+		const discussionId = randomUUID();
+		await call(claude, "session_tasks_question_add", {
+			scope,
+			questionId: discussionId,
+			input: { title: "Quel fuseau pour les exports ?", options: [] },
+		});
+		const choice = "Je choisis Europe/Paris pour les exports.";
+		response = { action: "accept", content: { choice: "follow_up", body: choice } };
+		expect(await call(claude, name, { ...base, questionId: discussionId })).toMatchObject({
+			saved: "follow_up",
+		});
+		const updates = await call<{
+			pending: Array<{ event: { id: string }; question: { id: string; lifecycle: number } }>;
+		}>(claude, "session_tasks_question_pending", { scope });
+		const update = updates.pending.find(({ question }) => question.id === discussionId);
+		expect(update).toBeDefined();
+		await call(claude, "session_tasks_question_validate_follow_up", {
+			scope,
+			questionId: discussionId,
+			input: { followUpId: update?.event.id, lifecycle: update?.question.lifecycle, quote: choice },
+		});
+		expect(await call(codex, "task_panel_question", { scope, questionId: discussionId })).toMatchObject({
+			status: "validated",
+			decision: { body: choice },
+		});
+		expect(await call(codex, "task_panel_questions", { scope, status: "pending" })).toMatchObject({
+			items: [],
+			pending: 0,
 		});
 		const otherScope = scopeOf(
 			sandbox.hook("claude", {

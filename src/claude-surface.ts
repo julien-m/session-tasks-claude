@@ -44,6 +44,7 @@ export const SHARED_AGENT_TOOLS = [
 	"session_tasks_question_manage",
 	"session_tasks_question_changes",
 	"session_tasks_question_pending",
+	"session_tasks_question_validate_follow_up",
 	"session_tasks_question_reply",
 	"session_tasks_question_ack",
 ] as const;
@@ -62,6 +63,10 @@ export const ALWAYS_LOADED_TOOLS = [
 	"session_tasks_add_note",
 	"session_tasks_confirm_action",
 	"session_tasks_question_add",
+	"session_tasks_question_list",
+	"session_tasks_question_get",
+	"session_tasks_question_record_chat",
 	"session_tasks_question_answer_batch",
 	"session_tasks_question_pending",
+	"session_tasks_question_validate_follow_up",
 ] as const satisfies readonly (typeof SHARED_AGENT_TOOLS)[number][];
