@@ -1,7 +1,7 @@
 {
 	"repository": "/Users/julienm/projects/plugins/codex/session-tasks",
-	"commit": "47c7a11a42a4990727542ea3d60bb3ae714b2f08",
-	"version": "0.19.2",
+	"commit": "c9ac37917c7717b9a50b5863069f1e99e87ba189",
+	"version": "0.20.0",
 	"paths": [
 		"src/contract.ts",
 		"src/schema.ts",
@@ -19,6 +19,7 @@
 		"src/title-suggestion.ts",
 		"assets/session-tasks.png",
 		"plugin.json",
+		"src/question-auto-worker.ts",
 		"src/question-repository.ts",
 		"src/questions-contract.ts",
 		"src/questions-schema.ts"
@@ -34,15 +35,16 @@
 		"src/markdown-view.ts": "7466315fc0d17d7afad172d4d8fc15f4cfdf445612708baefe512ed86d27310f",
 		"src/codex-projects.ts": "75092ab7d1d129865309a36d2cf02014de7e6e72f5b25ce15d7ef03612a889f2",
 		"src/runtime.ts": "55557be2be98e60078449b5e032a45596dfeea8a31026c49dc4298ea9b2a5d64",
-		"src/hook.ts": "54947f0e4a906f51a668ed66ff5b1cfa3311660cca298b4938635a09e02a3d50",
-		"src/mcp-tools.ts": "6d943a45742783a00b20f5bc039283fe0b27c78d99635469711245d5adc566c2",
+		"src/hook.ts": "180af3b7be9990b0e8a0449772a3abe708310180ec3ce8a28db07b77861a077e",
+		"src/mcp-tools.ts": "560374f22c007206f732e1490a896bb27112416400670c5b485b6682590d8a53",
 		"src/chat-activity.ts": "6ee731995ba9bfbb6c1e05f5405fc4bbf4bd97d801299eb6eda9fa0b1569e351",
 		"src/title-suggestion.ts": "5d3475c92f81814b4d852b55cd9f61220feba18e062477dac61eeaa962fd1148",
 		"assets/session-tasks.png": "1ba60df211ad2f5f1e2819765bb6a2015d50dee15e7de1f433d34a2bc1be0c9c",
-		"plugin.json": "9ee3ab2a37aa78bd49b151710a46b59f8fb743ce77dd8b7c96e89c6c4b691a61",
-		"src/question-repository.ts": "98b660330dd5e5660f5e74b6a792af9d21c7ee4215c8930258b50698438ad14c",
-		"src/questions-contract.ts": "6bf77db8dfa5f6ae39a54dfb1d78a7ce5b5214c36bce0b5c2ab8f448b51720c7",
-		"src/questions-schema.ts": "fe74d6810683cc161be5d6b26f9a6589689c7a87ced0a0cf35766735a3ab9c36"
+		"plugin.json": "bac2a7b20996390f5c587bfdbe21946ddefdaad7fdd7a04dc9296775ce3b159e",
+		"src/question-auto-worker.ts": "a005eb9af1c9de6ff585e81c66ea38bffe92fbc4235612200bbe4f848733df03",
+		"src/question-repository.ts": "774cf65035fe700ab68b1f035eee16ba1e32142010d4c68d66caf68152f903a8",
+		"src/questions-contract.ts": "a25b2db61664524628d301f50629530678ceef30dbf9d073d78494267efe0ed1",
+		"src/questions-schema.ts": "d36021964c8b9af449934153208b3d8ece3e65c1599335542e77c31fd3b9b72c"
 	},
 	"overrides": {
 		"src/codex-projects.ts": "579330479036832dad35865e4c4d86d9c2e97bb5"

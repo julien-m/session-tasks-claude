@@ -326,3 +326,51 @@ it("should manage saved items and record an all-or-nothing batch through Claude'
 		}),
 	).toMatchObject({ title: "Tâche modifiée", state: "queued" });
 });
+
+it("should scope automatic validation settings to the user’s native Questions form and their session", async () => {
+	sandbox = createSandbox(inject("codexDist"));
+	const scope = scopeOf(
+		sandbox.hook("claude", { hook_event_name: "SessionStart", session_id: randomUUID(), source: "startup" }),
+	);
+	const other = scopeOf(
+		sandbox.hook("claude", { hook_event_name: "SessionStart", session_id: randomUUID(), source: "startup" }),
+	);
+	const claude = await sandbox.connect("claude", { capabilities: { elicitation: { form: {} } } });
+	const codex = await sandbox.connect("codex");
+	const name = "session_tasks_questions";
+	let enabled = false;
+	claude.setRequestHandler("elicitation/create", async ({ params }) => {
+		if (params.mode === "url") throw new Error("unexpected_url");
+		expect(params.requestedSchema.properties.autoValidation).toMatchObject({
+			type: "boolean",
+			default: enabled,
+		});
+		expect(params.requestedSchema.properties.choice).toMatchObject({
+			oneOf: expect.arrayContaining([{ const: "automatic", title: "Auto-validées" }]),
+		});
+		return { action: "accept", content: { choice: "settings", autoValidation: true } };
+	});
+	expect(await call(claude, name, { scope, locale: "fr" })).toEqual({ showList: true });
+	enabled = true;
+	expect(await call(claude, name, { scope, locale: "fr" })).toEqual({ showList: true });
+	expect(await call(codex, "task_panel_question_auto_validation", { scope })).toEqual({ enabled: true });
+	expect(await call(codex, "task_panel_question_auto_validation", { scope: other })).toEqual({
+		enabled: false,
+	});
+	expect((await claude.listTools()).tools.map(({ name }) => name)).not.toContain(
+		"task_panel_set_question_auto_validation",
+	);
+	const questionId = randomUUID();
+	expect(
+		await call(claude, "session_tasks_question_add", {
+			scope,
+			questionId,
+			input: {
+				title: "Quel libellé pour le compteur des exports ?",
+				options: [{ label: "Exports" }, { label: "Exports disponibles" }],
+				recommendation: { option: 2, reason: "Le libellé précise que le fichier est prêt." },
+				autoValidation: { category: "label", reason: "Seul le libellé d’affichage change." },
+			},
+		}),
+	).toMatchObject({ autoValidationDueAt: expect.any(Number) });
+});

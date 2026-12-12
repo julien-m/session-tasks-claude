@@ -10,7 +10,8 @@ import { z } from "zod";
 import { id } from "../vendor/codex/src/contract.ts";
 import {
 	type QuestionDetail,
-	type QuestionStatus,
+	type QuestionListStatus,
+	questionFilter,
 	questionPosition,
 	questionText,
 } from "../vendor/codex/src/questions-contract.ts";
@@ -28,6 +29,7 @@ const submission = z.object({
 	choice: z.string(),
 	body: z.string().optional(),
 	next: z.boolean().optional(),
+	autoValidation: z.boolean().optional(),
 });
 type Submission = z.output<typeof submission>;
 type Choice = { const: string; title: string };
@@ -43,7 +45,13 @@ const dialogLifetime = 5 * 60 * 1000;
 const copy = {
 	en: {
 		heading: "Session Tasks · Questions",
-		filter: { all: "All", pending: "To answer", validated: "Answered" },
+		filter: { all: "All", pending: "To answer", validated: "Answered", automatic: "Auto-validated" },
+		autoStatus: "Auto-validated",
+		autoToggle: "Validate simple choices automatically in this session",
+		autoHelp: "New choices about wording, labels or visual order. Delay: 60 seconds.",
+		autoSave: "Save setting",
+		autoAt: "Automatic validation at",
+		autoSkip: "Keep open for a manual answer",
 		status: { pending: "To answer", validated: "Answered", cancelled: "Cancelled" },
 		pending: "awaiting an answer",
 		choose: "Choose an action",
@@ -67,7 +75,13 @@ const copy = {
 	},
 	fr: {
 		heading: "Session Tasks · Questions",
-		filter: { all: "Toutes", pending: "À renseigner", validated: "Renseignées" },
+		filter: { all: "Toutes", pending: "À renseigner", validated: "Renseignées", automatic: "Auto-validées" },
+		autoStatus: "Auto-validée",
+		autoToggle: "Valider automatiquement les choix simples dans cette session",
+		autoHelp: "Nouveaux choix de libellé, de formulation ou d’ordre visuel. Délai de 60 secondes.",
+		autoSave: "Enregistrer le réglage",
+		autoAt: "Validation automatique à",
+		autoSkip: "Garder pour une réponse manuelle",
 		status: { pending: "À renseigner", validated: "Renseignée", cancelled: "Annulée" },
 		pending: "à renseigner",
 		choose: "Choisir une action",
@@ -94,15 +108,17 @@ type Copy = (typeof copy)[keyof typeof copy];
 
 function browse(questions: Questions, input: Args, t: Copy): Form {
 	const filter = questions.readPanelFilter(input.scope);
-	const statuses: readonly QuestionStatus[] = filter === "all" ? allStates : [filter];
+	const enabled = questions.autoValidationEnabled(input.scope);
+	const statuses: readonly QuestionListStatus[] =
+		filter === "all" ? allStates : [filter === "validated" ? "manual" : filter];
 	const pages = statuses.map((status) =>
 		questions.list(input.scope, status, input.before ?? Number.MAX_SAFE_INTEGER),
 	);
 	const items = pages.flatMap(({ items }) => items).sort((a, b) => b.position - a.position);
 	const displayed = items.slice(0, pageSize);
-	const choices: Choice[] = displayed.map(({ id, title, status }) => ({
+	const choices: Choice[] = displayed.map(({ id, title, status, automatic }) => ({
 		const: id,
-		title: `${title} · ${t.status[status]}`,
+		title: `${title} · ${automatic ? t.autoStatus : t.status[status]}`,
 	}));
 	const last = displayed.at(-1);
 	if (last && (items.length > pageSize || pages.some(({ more }) => more))) {
@@ -111,16 +127,32 @@ function browse(questions: Questions, input: Args, t: Copy): Form {
 	for (const [key, title] of Object.entries(t.filter)) {
 		choices.push({ const: key, title: key === filter ? `✓ ${title}` : title });
 	}
+	choices.push({ const: "settings", title: t.autoSave });
 	choices.push({ const: "close", title: t.done });
+	const params = formParams(
+		`${t.heading}\n${pages[0]?.pending ?? 0} ${t.pending}\n${t.autoHelp}`,
+		t,
+		choices,
+	);
+	params.requestedSchema.properties = {
+		autoValidation: { type: "boolean", title: t.autoToggle, default: enabled },
+		...params.requestedSchema.properties,
+	};
 	return {
-		params: formParams(`${t.heading}\n${pages[0]?.pending ?? 0} ${t.pending}`, t, choices),
-		apply({ choice }) {
+		params,
+		apply({ choice, autoValidation }) {
+			if (choice === "close") return { closed: true };
+			if (autoValidation !== undefined && autoValidation !== enabled) {
+				questions.setAutoValidation(input.scope, autoValidation);
+			}
 			const question = displayed.find(({ id }) => id === choice);
 			if (question) return { questionId: question.id };
 			if (choice === "older" && last) return { showList: true, before: last.position };
-			if (choice === "all" || choice === "pending" || choice === "validated") {
-				questions.savePanelFilter(input.scope, choice);
-				return { showList: true, filter: choice };
+			if (choice === "settings") return { showList: true };
+			const selected = questionFilter.safeParse(choice);
+			if (selected.success) {
+				questions.savePanelFilter(input.scope, selected.data);
+				return { showList: true, filter: selected.data };
 			}
 			return { closed: true };
 		},
@@ -147,7 +179,7 @@ function formParams(message: string, t: Copy, choices: Choice[], detail = false)
 	};
 }
 
-function questionMessage(question: QuestionDetail, t: Copy): string {
+function questionMessage(question: QuestionDetail, t: Copy, locale: Args["locale"]): string {
 	const options = question.options.map(
 		({ position, label, description }) => `${position}. ${label}${description ? `\n${description}` : ""}`,
 	);
@@ -162,13 +194,17 @@ function questionMessage(question: QuestionDetail, t: Copy): string {
 			return `${event.kind === "reply" ? t.assistant : t.user} · ${value}`;
 		}
 		const status = event.kind === "cancel" ? "cancelled" : event.kind === "reopen" ? "pending" : "validated";
-		return `${t.status[status]}${value ? ` · ${value}` : ""}`;
+		return `${event.automatic ? t.autoStatus : t.status[status]}${value ? ` · ${value}` : ""}`;
 	});
 	return [
-		`${t.heading} · ${t.status[question.status]}`,
+		`${t.heading} · ${question.automatic ? t.autoStatus : t.status[question.status]}`,
 		question.title,
 		question.context,
-		question.decision && `${t.decision} · ${eventValue(question.decision)}`,
+		question.decision &&
+			`${question.decision.automatic ? t.autoStatus : t.decision} · ${eventValue(question.decision)}`,
+		question.autoValidationDueAt !== undefined &&
+			`${t.autoAt} ${new Intl.DateTimeFormat(locale, { timeStyle: "medium" }).format(question.autoValidationDueAt)}`,
+		question.autoValidationReason,
 		...options,
 		recommended &&
 			question.reason &&
@@ -184,6 +220,7 @@ function detail(
 	scope: string,
 	question: QuestionDetail,
 	t: Copy,
+	locale: Args["locale"],
 	eventId: string,
 ): Form {
 	const open = question.status === "pending";
@@ -195,7 +232,7 @@ function detail(
 				})),
 				{ const: "custom", title: t.custom },
 				{ const: "follow_up", title: t.followUp },
-				{ const: "skip", title: t.skip },
+				{ const: "skip", title: question.autoValidationDueAt === undefined ? t.skip : t.autoSkip },
 				{ const: "cancel", title: t.cancel },
 			]
 		: [{ const: "reopen", title: t.reopen }];
@@ -205,7 +242,7 @@ function detail(
 	}
 	choices.push({ const: "back", title: t.back }, { const: "close", title: t.done });
 	return {
-		params: formParams(questionMessage(question, t), t, choices, open),
+		params: formParams(questionMessage(question, t, locale), t, choices, open),
 		apply({ choice, body, next }) {
 			const goNext = () => {
 				if (!next) return { showList: true };
@@ -222,7 +259,12 @@ function detail(
 			if (choice === "history") return { questionId: question.id, before: oldest };
 			if (choice === "back") return { showList: true };
 			if (choice === "close") return { closed: true };
-			if (choice === "skip") return { skipped: true, ...goNext() };
+			if (choice === "skip") {
+				if (question.autoValidationDueAt !== undefined) {
+					questions.deferAutoValidation(scope, question.id, question.lifecycle, question.revision);
+				}
+				return { skipped: true, ...goNext() };
+			}
 			const selected = question.options.find(({ position }) => String(position) === choice);
 			let mutation: Parameters<Questions["userEvent"]>[4];
 			if (choice === "cancel" || choice === "reopen") mutation = { kind: choice };
@@ -291,7 +333,7 @@ export function registerQuestions(server: McpServer, questions: Questions): void
 					: undefined;
 				if (question?.archived) return result({ error: "question_archived" }, true);
 				const form = question
-					? detail(questions, input.scope, question, t, eventId)
+					? detail(questions, input.scope, question, t, input.locale, eventId)
 					: browse(questions, input, t);
 				if (context.mcpReq.envelope) {
 					const now = Date.now();
