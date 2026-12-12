@@ -17,6 +17,7 @@ it.each(["legacy", "modern"] as const)(
 		expect(contextOf(opened)).toContain("The user opened saved Questions");
 		expect(contextOf(opened)).toContain("what remains uncertain");
 		expect(contextOf(opened)).toContain("what it unlocks");
+		expect(contextOf(opened)).toContain("write one short narrative paragraph");
 		expect(contextOf(opened)).toContain("This message requests a review of saved Questions");
 		expect(contextOf(opened)).not.toContain("receipt for turn");
 		const claude = await sandbox.connect("claude", {

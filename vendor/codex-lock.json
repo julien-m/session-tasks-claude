@@ -1,7 +1,7 @@
 {
 	"repository": "/Users/julienm/projects/plugins/codex/session-tasks",
-	"commit": "9dd9eeda8c0c5a5227eb474c9d012e4f44f67ef0",
-	"version": "0.19.1",
+	"commit": "47c7a11a42a4990727542ea3d60bb3ae714b2f08",
+	"version": "0.19.2",
 	"paths": [
 		"src/contract.ts",
 		"src/schema.ts",
@@ -39,9 +39,9 @@
 		"src/chat-activity.ts": "6ee731995ba9bfbb6c1e05f5405fc4bbf4bd97d801299eb6eda9fa0b1569e351",
 		"src/title-suggestion.ts": "5d3475c92f81814b4d852b55cd9f61220feba18e062477dac61eeaa962fd1148",
 		"assets/session-tasks.png": "1ba60df211ad2f5f1e2819765bb6a2015d50dee15e7de1f433d34a2bc1be0c9c",
-		"plugin.json": "e0e7bcd7dc3b249586a0ed4ce620cd18a464501ef95462277f24bd3f683c4fb8",
+		"plugin.json": "9ee3ab2a37aa78bd49b151710a46b59f8fb743ce77dd8b7c96e89c6c4b691a61",
 		"src/question-repository.ts": "98b660330dd5e5660f5e74b6a792af9d21c7ee4215c8930258b50698438ad14c",
-		"src/questions-contract.ts": "a6b598cc5ad9d6db73eb809ac5f18caef7cb60675d522ec5f7b673d0ec15fa5a",
+		"src/questions-contract.ts": "6bf77db8dfa5f6ae39a54dfb1d78a7ce5b5214c36bce0b5c2ab8f448b51720c7",
 		"src/questions-schema.ts": "fe74d6810683cc161be5d6b26f9a6589689c7a87ced0a0cf35766735a3ab9c36"
 	},
 	"overrides": {
