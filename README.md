@@ -13,6 +13,8 @@ Requirements: macOS, Node.js 22.18 or later on `PATH`, Claude Code 2.1.337 or la
 - **Chat isolation.** Each Claude session gets its own board, keyed `claude:<session_id>`. A resumed session (`claude --resume`) keeps its board. Chat-scoped instructions, actions, tasks and Notes of one chat never appear in another chat, in either host.
 - **Scope rules.** **Everywhere** instructions and global actions apply in every Claude session. **Selected projects** and **All projects except…** instructions, and project-restricted actions, use the session's resolved project.
 
+Notes support up to 500 KiB per chat and retain their previous revisions. Use the note tool’s summary when only the revision and size are needed, or read a long note one page at a time.
+
 ## Automatic project recognition
 
 Open Claude Code in a folder registered in Codex. Both hosts use the closest registered root, including subdirectories and symlinks. When multiple projects name the same folder, its primary registration takes precedence over additional roots. Existing and newly registered projects are recognized without a link or a previous chat. Codex honors the project explicitly assigned to a chat.

@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
 /** Highest PRAGMA user_version produced by the vendored openDatabase(); a test derives it at runtime. */
-export const SUPPORTED_SCHEMA_VERSION = 2;
+export const SUPPORTED_SCHEMA_VERSION = 3;
 
 export class SchemaTooNewError extends Error {
 	constructor(readonly found: number) {

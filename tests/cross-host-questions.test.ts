@@ -380,3 +380,49 @@ it("should scope automatic validation settings to the user’s native Questions 
 		}),
 	).toMatchObject({ autoValidationDueAt: expect.any(Number) });
 });
+
+it("shares a 500 KiB note across the installed protocol surfaces and keeps its previous revision", async () => {
+	sandbox = createSandbox(inject("codexDist"));
+	const scope = scopeOf(
+		sandbox.hook("claude", { hook_event_name: "UserPromptSubmit", session_id: randomUUID() }),
+	);
+	const claude = await sandbox.connect("claude");
+	const codex = await sandbox.connect("codex");
+	const base = `${"a".repeat(3999)}📄`;
+	const summary = await call<{ revision: number; bytes: number; maxBytes: number }>(
+		claude,
+		"session_tasks_add_note",
+		{ scope, expectedRevision: 0, body: base, summary: true },
+	);
+	expect(summary).toEqual({ revision: 1, bytes: Buffer.byteLength(base), maxBytes: 500 * 1024 });
+	const tail = "z".repeat(summary.maxBytes - summary.bytes - 2);
+	const full = await call<{ revision: number; bytes: number }>(codex, "session_tasks_add_note", {
+		scope,
+		expectedRevision: summary.revision,
+		body: tail,
+		summary: true,
+	});
+	expect(full).toMatchObject({ revision: 2, bytes: summary.maxBytes });
+	expect(await call(claude, "session_tasks_note_history", { scope, revision: 1 })).toEqual({
+		revision: 1,
+		body: base,
+	});
+	const first = await call<{ revision: number; body: string; nextOffset: number }>(
+		claude,
+		"session_tasks_note",
+		{ scope, offset: 0, expectedRevision: full.revision },
+	);
+	expect(first).toEqual({ revision: full.revision, body: base.slice(0, -2), nextOffset: base.length - 2 });
+	const next = await call<{ body: string }>(claude, "session_tasks_note", {
+		scope,
+		offset: first.nextOffset,
+		expectedRevision: first.revision,
+	});
+	expect(next.body.startsWith("📄\n\n")).toBe(true);
+	const over = await codex.callTool({
+		name: "session_tasks_add_note",
+		arguments: { scope, expectedRevision: full.revision, body: "1", summary: true },
+	});
+	expect(over).toMatchObject({ isError: true, structuredContent: { error: "note_too_large" } });
+	expect(await call(claude, "session_tasks_note", { scope, summary: true })).toMatchObject(full);
+});
