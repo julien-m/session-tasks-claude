@@ -38,7 +38,7 @@ it.each(["legacy", "modern"] as const)(
 		const numberedImpact =
 			"L’utilisateur saute directement à une page. Les ajouts en cours de navigation peuvent décaler les résultats.";
 		const simpleContext = "Le fuseau sert à afficher l’heure exacte sur les reçus de test.";
-		await call(claude, "session_tasks_question_add", {
+		const { position } = await call<{ position: number }>(claude, "session_tasks_question_add", {
 			scope,
 			questionId,
 			input: {
@@ -56,6 +56,7 @@ it.each(["legacy", "modern"] as const)(
 			questionId: otherId,
 			input: { title: "Quel fuseau utiliser pour les reçus de test ?", context: simpleContext, options: [] },
 		});
+		const displayTitle = `Q${position} · ${title}`;
 		let dialog = "";
 		let choices: unknown;
 		let response: { action: "accept"; content: Record<string, string | boolean> } | { action: "cancel" };
@@ -68,7 +69,12 @@ it.each(["legacy", "modern"] as const)(
 		response = { action: "accept", content: { choice: "pending" } };
 		expect(await call(claude, name, base)).toMatchObject({ filter: "pending" });
 		expect(dialog).toContain("2 à renseigner");
-		expect(choices).toMatchObject({ oneOf: expect.arrayContaining([{ const: "all", title: "✓ Toutes" }]) });
+		expect(choices).toMatchObject({
+			oneOf: expect.arrayContaining([
+				{ const: "all", title: "✓ Toutes" },
+				{ const: questionId, title: `${displayTitle} · À renseigner` },
+			]),
+		});
 		expect(await call(codex, "task_panel_question_filter", { scope })).toEqual({ filter: "pending" });
 		response = { action: "accept", content: { choice: questionId } };
 		expect(await call(claude, name, base)).toEqual({ questionId });
@@ -84,9 +90,9 @@ it.each(["legacy", "modern"] as const)(
 		response = { action: "accept", content: { choice: "follow_up", body: "Comment reprendre une page ?" } };
 		expect(await call(claude, name, { ...base, questionId })).toMatchObject({
 			saved: "follow_up",
-			questionTitle: title,
+			questionTitle: displayTitle,
 		});
-		expect(dialog).toContain(`${title}\n\n${context}`);
+		expect(dialog).toContain(`${displayTitle}\n\n${context}`);
 		expect(dialog).toContain(`Curseur\n${cursorImpact}\n\n2. Numéro de page\n${numberedImpact}`);
 		expect(dialog).toContain(`Recommandé · Curseur\nPourquoi · ${reason}`);
 		expect(choices).toMatchObject({
@@ -107,7 +113,7 @@ it.each(["legacy", "modern"] as const)(
 		response = { action: "accept", content: { choice: "1", next: true } };
 		expect(await call(claude, name, { ...base, questionId })).toMatchObject({
 			saved: "validate",
-			questionTitle: title,
+			questionTitle: displayTitle,
 			questionId: otherId,
 		});
 		expect(dialog).toContain("Détail en fin de message.");

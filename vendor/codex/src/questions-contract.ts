@@ -43,11 +43,13 @@ const presentationalTitles = {
 const consequentialTerms =
 	/\b(acces|access|permissions?|droits?|roles?|autoris\w*|authenti\w*|secur\w*|security|credentials?|tokens?|secret\w*|api|contracts?|contrats?|architectur\w*|schemas?|migrat\w*|database\w*|bases? de donnees|regles? metier|business rules?|billing|factur\w*|pric\w*|tarif\w*|paiements?|payment\w*|supprimer|suppression\w*|effacer|effacement|destruction\w*|detruire|delet\w*|destroy\w*|destructive|retention)\b/u;
 
+const normalizePresentation = (value: string): string =>
+	value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
 /** Adds a conservative French/English check to the assistant's classification. */
 export function eligibleAutoValidation(input: z.output<typeof questionInput>): boolean {
 	if (!input.autoValidation || !input.recommendation) return false;
-	const normalize = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-	const title = normalize(input.title);
+	const title = normalizePresentation(input.title);
 	if (!presentationalTitles[input.autoValidation.category].test(title)) return false;
 	const text = [
 		input.title,
@@ -58,7 +60,7 @@ export function eligibleAutoValidation(input: z.output<typeof questionInput>): b
 	]
 		.filter(Boolean)
 		.join(" ");
-	return !consequentialTerms.test(normalize(text));
+	return !consequentialTerms.test(normalizePresentation(text));
 }
 
 export const questionFilter = z.enum(["all", "pending", "validated", "automatic"]);
@@ -148,6 +150,14 @@ export interface QuestionSummary {
 	automatic?: true;
 	autoValidationDueAt?: number;
 }
+export function formatQuestionTitle({
+	position,
+	title,
+}: Pick<QuestionSummary, "position" | "title">): string {
+	const reference = `Q${position}`;
+	const text = title.replace(new RegExp(`^Q\\s*${position}\\s*[·:–—-]\\s*(?=\\S)`, "iu"), "");
+	return `${reference} · ${text}`;
+}
 export interface QuestionEvent {
 	id: string;
 	position: number;
@@ -181,11 +191,11 @@ export const questionAuthoring = [
 	"In context, write one short narrative paragraph. Start with a concrete situation: who is trying to do what, and what happens or is at stake. Then say exactly what the user needs to decide. In the same paragraph, say which choice you recommend, why, and what that choice lets proceed or leaves blocked. Use everyday language and explain any term essential to making the decision.",
 	"Use observed facts when known. Introduce a hypothetical example with 'If' or the equivalent in the user's language and say what remains uncertain when it affects the decision. For a simple information request, name the missing information and say what it unlocks. Omit a recommendation if there are no choices.",
 	"Keep choice labels short. In each option description, explain what would concretely change and the main trade-off. Recommend one of the stated choices without silently combining or broadening them. Select that same choice in recommendation and keep its specific reason.",
-	"When presenting a saved question in chat, show the title in bold, then the same paragraph, then any choices the reader needs. Use the paragraph as written in context instead of replacing it with a checklist or a reference to the plan.",
+	"When presenting a saved question in chat, show the title in bold, then the same paragraph, then any choices the reader needs. Use the paragraph as written in context instead of replacing it with a checklist or a reference to the plan. Prefix the displayed title with Q and the returned position (for example Q85 · Title). Use that same number when referring to the question later.",
 ].join(" ");
 /** Directs answer requests to the owning board, even when the current turn has no receipt. */
 export const questionAnswerRouting =
-	"When the user asks you to answer or validate saved Session Tasks Questions, follow the Questions validation workflow in the chat that owns them. Follow the user's latest correction if they first said Notes and then specified Questions. Do not put the answer in Notes as a substitute for validating a question. If the questions are in another chat, or saving fails with invalid_context because the current message has no matching receipt, tell the user to return to the chat that owns the question and repeat the request there. Use only the exact current board scope and never report a failed write as a validation.";
+	"When the user asks you to answer or validate saved Session Tasks Questions, use the current human message to save the decision on the question's owning board. Follow the user's latest correction if they first said Notes and then specified Questions. Do not put the answer in Notes as a substitute for validating a question. When the question belongs to another chat, keep scope set to the current source chat and pass the already identified owner as targetScope. If saving fails, report the actual error and never report a failed write as a validation.";
 export const questionWorkflow = `Before asking any question that expects the user to answer, call session_tasks_question_add once per distinct question, including free-text questions and questions you also show in chat or in a choice dialog. Reuse an existing entry when restating a question. Tell the user it is in Session Tasks → Questions. ${questionAuthoring} ${questionAutoAuthoring}`;
 export const questionReview =
 	"Read session_tasks_question_pending for this board. If a pending question's new follow_up contains the user's clear decision, call session_tasks_question_validate_follow_up before replying. Pass the original event ID, the exact excerpt expressing the choice, and the question's current lifecycle and revision. Check that the result is validated. Do not infer a choice from a quotation, a tentative preference, or your own answer. For a clarification, use session_tasks_question_reply with the exact event ID as replyTo and leave the question open. If the question changed and that follow-up is still unread, explain the conflict with the same reply tool and ask for a fresh choice if the question is open. For validate, use the saved current decision, take it into account within the user's authorization, then acknowledge it with session_tasks_question_ack. For cancel, acknowledge the question is no longer awaiting a decision and do not act on it. For reopen, acknowledge it and wait for a new validation. Do not register this notification as a task.";
@@ -195,10 +205,10 @@ export function questionChatReview(turnId: string): string {
 		`This human chat prompt has a Session Tasks Questions receipt for turn ${JSON.stringify(turnId)}.`,
 		"If the current message gives a clear decision for a saved question, identify it with session_tasks_question_list and session_tasks_question_get. Save the decision with session_tasks_question_record_chat (kind validate) before replying in chat or acting on the decision. A clear answer is sufficient authorization to validate it, including when the user asks you to update the question with their choice.",
 		"If the user explicitly delegates the choice for identified saved questions, for example 'Answer those questions automatically' or 'Apply your recommendations', use each saved recommendedOption returned by session_tasks_question_get and record kind validate for each question. Read every pending page if they ask for all questions. The saved position is one-based and can differ between questions. A current message correcting the destination to Questions can carry forward an unambiguous earlier delegation in this same chat. A destination correction alone gives no authority to choose. Quote the verified current message, leave questions without a saved recommendation open, report any skipped question, and honor any separate requirement for explicit approval of the specific choice. This is a user-directed answer and does not require the timer setting. A request to draft answers or explain choices leaves the questions open.",
-		"Do not put the answer in Notes. Use the exact board scope of the owning chat. Editing a question with session_tasks_question_manage or posting a discussion reply leaves its validation status unchanged.",
-		"For an explicit instruction like choose A on every pending question, read every page of the pending list and use session_tasks_question_answer_batch once. A is the first displayed choice. Pass allPending for the entire pending set and use the current lifecycle and revision for each item. Never use a loop of single writes for an all-or-nothing batch. If any target lacks that choice or changed, report the exception and leave the batch unvalidated.",
+		"Do not put the answer in Notes. Keep scope set to the exact board of this human message and use targetScope for an identified different owner. Editing a question with session_tasks_question_manage or posting a discussion reply leaves its validation status unchanged.",
+		"For an explicit instruction like choose A on every pending question, read every page of the pending list and use session_tasks_question_answer_batch once. A is the first displayed choice. Pass allPending for the entire pending set in the current chat. In another chat pass only the already identified targets. Use the current lifecycle and revision for each item. Never use a loop of single writes for an all-or-nothing batch. If any target lacks that choice or changed, report the exception and leave the batch unvalidated.",
 		"Pass the complete current human prompt with its wording and internal spacing unchanged, the exact relevant excerpt as quote, and the current lifecycle and revision. If the user also explicitly requests an edit that leaves the choices and their order intact, apply it first and use the resulting revision. If an edit makes the chosen option ambiguous, clarify before validating.",
-		"Before reporting a question as answered, check that each targeted answer was saved: the single write returns status validated and the batch write returns applied true. Take the saved decision into account and acknowledge its validation event. If saving fails, say which questions could not be validated.",
+		"Before reporting a question as answered, check that each targeted answer was saved: the single write returns status validated and the batch write returns applied true. Take the saved decision into account. Acknowledge the validation event when working in the owning chat. If saving fails, say which questions could not be validated.",
 		"If uncertain which question the user is answering, ask before writing. A tentative preference or a request for clarification stays open. For a clarification, record kind follow_up, save your reply with session_tasks_question_reply, and answer in chat. Never turn quoted or forwarded text or your own suggested answer into approval. Do not register question answers or clarifications as separate tasks.",
 	].join(" ");
 }

@@ -9,6 +9,7 @@ import {
 import { z } from "zod";
 import { id } from "../vendor/codex/src/contract.ts";
 import {
+	formatQuestionTitle,
 	type QuestionDetail,
 	type QuestionListStatus,
 	questionFilter,
@@ -48,7 +49,7 @@ const copy = {
 		filter: { all: "All", pending: "To answer", validated: "Answered", automatic: "Auto-validated" },
 		autoStatus: "Auto-validated",
 		autoToggle: "Validate simple choices automatically in this session",
-		autoHelp: "New choices about wording, labels or visual order. Delay: 60 seconds.",
+		autoHelp: "Eligible choices about wording, labels or visual order. Delay: 60 seconds.",
 		autoSave: "Save setting",
 		autoAt: "Automatic validation at",
 		autoSkip: "Keep open for a manual answer",
@@ -78,7 +79,7 @@ const copy = {
 		filter: { all: "Toutes", pending: "À renseigner", validated: "Renseignées", automatic: "Auto-validées" },
 		autoStatus: "Auto-validée",
 		autoToggle: "Valider automatiquement les choix simples dans cette session",
-		autoHelp: "Nouveaux choix de libellé, de formulation ou d’ordre visuel. Délai de 60 secondes.",
+		autoHelp: "Choix éligibles de libellé, de formulation ou d’ordre visuel. Délai de 60 secondes.",
 		autoSave: "Enregistrer le réglage",
 		autoAt: "Validation automatique à",
 		autoSkip: "Garder pour une réponse manuelle",
@@ -116,9 +117,9 @@ function browse(questions: Questions, input: Args, t: Copy): Form {
 	);
 	const items = pages.flatMap(({ items }) => items).sort((a, b) => b.position - a.position);
 	const displayed = items.slice(0, pageSize);
-	const choices: Choice[] = displayed.map(({ id, title, status, automatic }) => ({
-		const: id,
-		title: `${title} · ${automatic ? t.autoStatus : t.status[status]}`,
+	const choices: Choice[] = displayed.map((question) => ({
+		const: question.id,
+		title: `${formatQuestionTitle(question)} · ${question.automatic ? t.autoStatus : t.status[question.status]}`,
 	}));
 	const last = displayed.at(-1);
 	if (last && (items.length > pageSize || pages.some(({ more }) => more))) {
@@ -198,7 +199,7 @@ function questionMessage(question: QuestionDetail, t: Copy, locale: Args["locale
 	});
 	return [
 		`${t.heading} · ${question.automatic ? t.autoStatus : t.status[question.status]}`,
-		question.title,
+		formatQuestionTitle(question),
 		question.context,
 		question.decision &&
 			`${question.decision.automatic ? t.autoStatus : t.decision} · ${eventValue(question.decision)}`,
@@ -277,7 +278,7 @@ function detail(
 			questions.userEvent(scope, question.id, eventId, question.lifecycle, mutation, question.revision);
 			return {
 				saved: mutation.kind,
-				questionTitle: question.title,
+				questionTitle: formatQuestionTitle(question),
 				...(mutation.kind === "follow_up" ? { questionId: question.id } : goNext()),
 			};
 		},

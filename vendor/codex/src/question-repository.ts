@@ -122,16 +122,43 @@ export class QuestionRepository {
 	setAutoValidation(scope: string, enabled: boolean): void {
 		this.assertScope(scope);
 		this.write(() => {
+			const wasEnabled = this.autoValidationEnabled(scope);
 			this.database
 				.prepare(`INSERT INTO question_auto_settings(scope,enabled) VALUES (?,?)
 				ON CONFLICT(scope) DO UPDATE SET enabled=excluded.enabled`)
 				.run(scope, Number(enabled));
-			if (!enabled)
+			if (enabled && !wasEnabled) this.scheduleExistingQuestions(scope, this.now() + questionAutoDelayMs);
+			if (!enabled) {
+				this.database
+					.prepare(`INSERT OR IGNORE INTO question_auto_candidate
+					SELECT a.question_id,a.category,a.reason FROM question_auto_validation a
+					JOIN question q ON q.id=a.question_id WHERE q.scope=? AND a.event_id IS NULL`)
+					.run(scope);
 				this.database
 					.prepare(`DELETE FROM question_auto_validation WHERE event_id IS NULL
-				AND question_id IN (SELECT id FROM question WHERE scope=?)`)
+					AND question_id IN (SELECT id FROM question WHERE scope=?)`)
 					.run(scope);
+			}
 		});
+	}
+
+	private saveAutoCandidate(id: string, eligibility?: Input["autoValidation"]): void {
+		this.database
+			.prepare(`INSERT INTO question_auto_candidate VALUES (?,?,?)
+			ON CONFLICT(question_id) DO UPDATE SET category=excluded.category,reason=excluded.reason`)
+			.run(id, eligibility?.category ?? null, eligibility?.reason ?? null);
+	}
+
+	private scheduleExistingQuestions(scope: string, deadline: number): void {
+		this.database
+			.prepare(`INSERT OR IGNORE INTO question_auto_validation(question_id,due_at,category,reason)
+			SELECT q.id,?,c.category,c.reason FROM managed_question q
+			JOIN question_auto_candidate c ON c.question_id=q.id
+			WHERE q.scope=? AND q.status='pending' AND q.archived=0 AND q.revision=0 AND q.lifecycle=0
+			AND q.recommended_option IS NOT NULL AND c.category IS NOT NULL AND NOT EXISTS (
+				SELECT 1 FROM question_event e WHERE e.question_id=q.id AND e.kind='follow_up'
+			)`)
+			.run(deadline, scope);
 	}
 
 	deferAutoValidation(scope: string, questionId: string, lifecycle: number, revision = 0): QuestionDetail {
@@ -140,6 +167,7 @@ export class QuestionRepository {
 			if (current.lifecycle !== lifecycle || (current.revision ?? 0) !== revision)
 				throw new TaskError("conflict");
 			if (current.archived || current.status !== "pending") throw new TaskError("invalid_state");
+			this.saveAutoCandidate(questionId);
 			this.database
 				.prepare("DELETE FROM question_auto_validation WHERE question_id=? AND event_id IS NULL")
 				.run(questionId);
@@ -270,16 +298,13 @@ export class QuestionRepository {
 				for (const [index, option] of input.options.entries()) {
 					insert.run(questionId, index + 1, option.label, option.description ?? null);
 				}
-				if (input.autoValidation && this.autoValidationEnabled(scope) && eligibleAutoValidation(input)) {
+				const eligibility = eligibleAutoValidation(input) ? input.autoValidation : undefined;
+				this.saveAutoCandidate(questionId, eligibility);
+				if (eligibility && this.autoValidationEnabled(scope)) {
 					this.database
 						.prepare(`INSERT INTO question_auto_validation(question_id,due_at,category,reason)
-						VALUES (?,?,?,?)`)
-						.run(
-							questionId,
-							createdAt + questionAutoDelayMs,
-							input.autoValidation.category,
-							input.autoValidation.reason,
-						);
+							VALUES (?,?,?,?)`)
+						.run(questionId, createdAt + questionAutoDelayMs, eligibility.category, eligibility.reason);
 				}
 			}
 			const saved = this.get(scope, questionId);
@@ -398,24 +423,19 @@ export class QuestionRepository {
 			// Chat clients may omit surrounding whitespace when copying the current prompt into a tool call.
 			const normalizedPrompt = prompt?.trim();
 			if (turnId && normalizedPrompt && prompt && prompt.length <= CHAT_ANSWER_PROMPT_LIMIT) {
-				const stored = this.database
-					.prepare(`INSERT INTO question_chat_prompt (scope,turn_id,digest)
-				SELECT ?,?,? WHERE EXISTS (
-					SELECT 1 FROM managed_question WHERE scope=? AND archived=0 AND status='pending'
-				)
-				ON CONFLICT(scope) DO UPDATE SET turn_id=excluded.turn_id,digest=excluded.digest`)
-					.run(scope, turnId, digest(normalizedPrompt), scope);
-				if (stored.changes === 1) {
-					this.database
-						.prepare(`INSERT INTO question_auto_validation_hold(scope,turn_id,started_at)
-						SELECT ?,?,? WHERE EXISTS (
-							SELECT 1 FROM scheduled_question_validation WHERE scope=? AND due_at>?
-						)
-						ON CONFLICT(scope) DO UPDATE SET turn_id=excluded.turn_id,started_at=excluded.started_at
-						WHERE turn_id<>excluded.turn_id`)
-						.run(scope, turnId, startedAt, scope, startedAt);
-					return true;
-				}
+				this.database
+					.prepare(`INSERT INTO question_chat_prompt (scope,turn_id,digest) VALUES (?,?,?)
+						ON CONFLICT(scope) DO UPDATE SET turn_id=excluded.turn_id,digest=excluded.digest`)
+					.run(scope, turnId, digest(normalizedPrompt));
+				this.database
+					.prepare(`INSERT INTO question_auto_validation_hold(scope,turn_id,started_at)
+					SELECT ?,?,? WHERE EXISTS (
+						SELECT 1 FROM scheduled_question_validation WHERE scope=? AND due_at>?
+					)
+					ON CONFLICT(scope) DO UPDATE SET turn_id=excluded.turn_id,started_at=excluded.started_at
+					WHERE turn_id<>excluded.turn_id`)
+					.run(scope, turnId, startedAt, scope, startedAt);
+				return true;
 			}
 			this.database.prepare("DELETE FROM question_chat_prompt WHERE scope=?").run(scope);
 			this.finishAutoValidationHold(scope);
@@ -434,15 +454,30 @@ export class QuestionRepository {
 		scope: string,
 		questionId: string,
 		input: z.output<typeof questionChatAnswer>,
+		sourceScope = scope,
 	): QuestionDetail {
 		return this.write(() => {
-			this.verifyChatSource(scope, input);
-			const eventId = sourceEventId([scope, input.turnId, questionId]);
+			this.verifyChatSource(sourceScope, input);
+			const eventId = sourceEventId([sourceScope, input.turnId, questionId]);
 			const mutation =
 				input.kind === "validate"
 					? ({ kind: input.kind, option: input.option, body: input.quote } as const)
 					: ({ kind: input.kind, body: input.quote } as const);
-			return this.recordUserEvent(scope, questionId, eventId, input.lifecycle, mutation, input.revision);
+			const saved = this.recordUserEvent(
+				scope,
+				questionId,
+				eventId,
+				input.lifecycle,
+				mutation,
+				input.revision,
+			);
+			if (
+				scope !== sourceScope &&
+				input.kind === "validate" &&
+				(saved.archived || saved.decision?.id !== eventId)
+			)
+				throw new TaskError("conflict");
+			return saved;
 		});
 	}
 
@@ -459,13 +494,15 @@ export class QuestionRepository {
 	}
 
 	/** Validates the exact current batch or reports the exceptions before making any change. */
-	recordChatBatch(scope: string, input: Batch) {
+	recordChatBatch(scope: string, input: Batch, sourceScope = scope) {
 		return this.write(() => {
-			this.verifyChatSource(scope, input);
+			this.verifyChatSource(sourceScope, input);
+			this.assertScope(scope);
 			const targets = new Set(input.targets.map(({ questionId }) => questionId));
 			if (targets.size !== input.targets.length) throw new TaskError("invalid_context");
 			const batchDigest = digest(
 				JSON.stringify([
+					...(sourceScope === scope ? [] : [sourceScope]),
 					input.quote,
 					input.option,
 					input.allPending,
@@ -489,7 +526,7 @@ export class QuestionRepository {
 					conflicts.push({ questionId: target.questionId, reason: "not_found" });
 					return [];
 				}
-				const eventId = sourceEventId([scope, input.turnId, question.id]);
+				const eventId = sourceEventId([sourceScope, input.turnId, question.id]);
 				const event = this.database
 					.prepare("SELECT kind,body,option,question_id FROM question_event WHERE id=?")
 					.get(eventId);
@@ -516,6 +553,7 @@ export class QuestionRepository {
 				if (reason) conflicts.push({ questionId: question.id, title: question.title, reason });
 				return [{ question, eventId, replay }];
 			});
+			if (input.allPending && scope !== sourceScope) throw new TaskError("invalid_context");
 			if (input.allPending && !replayBatch) {
 				const pending = this.database
 					.prepare("SELECT id,title FROM managed_question WHERE scope=? AND archived=0 AND status='pending'")
