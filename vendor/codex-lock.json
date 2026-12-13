@@ -1,7 +1,7 @@
 {
 	"repository": "/Users/julienm/projects/plugins/codex/session-tasks",
-	"commit": "f8d391c89fd1438040c79ac53926d6458d5e7b29",
-	"version": "0.20.1",
+	"commit": "c3622c903da53986f13e9ca41373968d672c5dcc",
+	"version": "0.20.2",
 	"paths": [
 		"src/contract.ts",
 		"src/schema.ts",
@@ -36,14 +36,14 @@
 		"src/codex-projects.ts": "75092ab7d1d129865309a36d2cf02014de7e6e72f5b25ce15d7ef03612a889f2",
 		"src/runtime.ts": "55557be2be98e60078449b5e032a45596dfeea8a31026c49dc4298ea9b2a5d64",
 		"src/hook.ts": "33df5aad36c1d2ab9bf9708b62e557bdbb05b766307edfc6c0268020f9161526",
-		"src/mcp-tools.ts": "0ed539e0c77315daa9b3d6df5407826e4b82aa2e99a18523dbb2b4299a864f3d",
+		"src/mcp-tools.ts": "93a91753e0a02c8a809ace03bdb9a23bc3105c6f9f9e4ef4be7b85a9337d982a",
 		"src/chat-activity.ts": "6ee731995ba9bfbb6c1e05f5405fc4bbf4bd97d801299eb6eda9fa0b1569e351",
 		"src/title-suggestion.ts": "5d3475c92f81814b4d852b55cd9f61220feba18e062477dac61eeaa962fd1148",
 		"assets/session-tasks.png": "1ba60df211ad2f5f1e2819765bb6a2015d50dee15e7de1f433d34a2bc1be0c9c",
-		"plugin.json": "9361a26abc20ac725f79756b3419571db758599578e9160b3e146437f7ec0ae5",
+		"plugin.json": "babe48ebcd0fbf851d603dda1d77908af47df7b6a0698914a6ce13be6f27b7ec",
 		"src/question-auto-worker.ts": "a005eb9af1c9de6ff585e81c66ea38bffe92fbc4235612200bbe4f848733df03",
-		"src/question-repository.ts": "774cf65035fe700ab68b1f035eee16ba1e32142010d4c68d66caf68152f903a8",
-		"src/questions-contract.ts": "1e3c85d691e7ffabdde7a85e21b92959d80a625e958a46d838691fb1009746fb",
+		"src/question-repository.ts": "e6762ef757e003e2e6a7b6c7da29e8e1876166a4a6c68fac17c1a1d9a103a7c8",
+		"src/questions-contract.ts": "5260deac9f7004c5dd50f1a142e42744c16cd9704637ea9949fae146a11b9597",
 		"src/questions-schema.ts": "d36021964c8b9af449934153208b3d8ece3e65c1599335542e77c31fd3b9b72c"
 	},
 	"overrides": {
