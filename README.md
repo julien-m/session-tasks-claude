@@ -116,6 +116,8 @@ The Claude hook asks the assistant to save every question that expects your answ
 
 Claude Code uses its native MCP forms for Questions. The Codex graphical side panel is specific to Codex Desktop. A Claude client without form support can still list and answer the saved questions in chat.
 
+In the chat where the questions were saved, say “Answer these questions with your recommendations” to apply each saved recommendation and validate its question in **Questions**. Questions without a saved recommendation stay pending. Approval requirements for specific decisions still apply. If you ask from a side chat, repeat the request in the chat that owns the questions.
+
 Say “Choose A for every pending question” to save the first displayed choice across the entire pending set on the same board. Missing choices and stale targets stop the whole batch. In chat, you can edit a pending question, remove or restore a question, and inspect its revision history.
 
 You can also ask to edit or remove a specific passage in Notes, clear the whole note, or restore a saved version. Tasks can be edited, cancelled and restored from chat. Archived questions and cancelled tasks keep their history.
