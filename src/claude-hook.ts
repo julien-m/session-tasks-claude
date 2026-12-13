@@ -206,7 +206,11 @@ export function claudeHook(
 	const turn = prepend(output, [toolNaming, ...mapped.lines]);
 	const startPending = runtime.store.takeStartPending(thread) && hasEntries(runtime, scope, "start");
 	return append(turn, [
-		`For work tracked in Session Tasks, check ${TOOL_PREFIX}session_tasks_list silently before sending a final answer.`,
+		...(mapped.prompt === questionWake
+			? []
+			: [
+					`For work tracked in Session Tasks, check ${TOOL_PREFIX}session_tasks_list silently before sending a final answer.`,
+				]),
 		...orderedSteps(scope, {
 			start: startPending,
 			turn: hasEntries(runtime, scope, "turn"),

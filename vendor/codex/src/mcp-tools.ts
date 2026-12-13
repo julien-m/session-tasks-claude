@@ -45,6 +45,7 @@ import {
 	verification,
 } from "./contract.ts";
 import { catalog } from "./messages.ts";
+import { clarificationTimeout, clarifyQuestion } from "./question-clarification.ts";
 import {
 	questionAuthoring,
 	questionAutoAuthoring,
@@ -64,6 +65,7 @@ import type { QuickActions } from "./quick-actions.ts";
 import { quickActionBody, quickActionInput } from "./quick-actions-contract.ts";
 import type { TaskService } from "./task-service.ts";
 import {
+	codexClarification,
 	isCommentFormatPending,
 	isInstructionReformulationFailed,
 	isReformulationPending,
@@ -290,6 +292,19 @@ export function createTaskMcp(
 				revision,
 			),
 	);
+	panel(
+		"task_panel_question_follow_up",
+		questionEvent.extend({
+			lifecycle: questionPosition,
+			revision: questionPosition.optional(),
+			body: questionText,
+		}),
+		false,
+		({ scope, ...request }, context) =>
+			clarifyQuestion(service.questions, { ...request, scope: instructionScope(scope, context) }, (prompt) =>
+				codexClarification(prompt, clarificationTimeout),
+			),
+	);
 	agent(
 		"session_tasks_question_add",
 		`Before asking any question that expects a user answer, save it in this chat. Supply a UUIDv4 and reuse it on retry. Options can be empty for free text; otherwise give the recommended one-based option and why. Tell the user it is in Session Tasks → Questions. ${questionAuthoring} ${questionAutoAuthoring}`,
@@ -367,7 +382,7 @@ export function createTaskMcp(
 	);
 	agent(
 		"session_tasks_question_pending",
-		"Read user follow-ups, validated answers, cancelled and reopened questions for this exact chat. If a new follow-up gives a clear decision, use session_tasks_question_validate_follow_up. For a clarification, reply with session_tasks_question_reply. Acknowledge validate, cancel or reopen once taken into account.",
+		"Read user follow-ups, validated answers, cancelled and reopened questions for this exact chat. If a new follow-up gives a clear decision, use session_tasks_question_validate_follow_up. For a clarification submitted in the question, use session_tasks_question_reply and keep the answer in the question. Acknowledge validate, cancel or reopen once taken into account.",
 		scoped,
 		true,
 		({ scope }, context) =>
@@ -383,7 +398,7 @@ export function createTaskMcp(
 	);
 	agent(
 		"session_tasks_question_reply",
-		"Reply inside a stored question to a request for clarification. This adds to the discussion and keeps the question's status. For a clear user decision, use session_tasks_question_validate_follow_up. Use the follow-up event.id as replyTo and a fresh UUIDv4 as eventId. Reuse eventId to retry.",
+		"Reply inside a stored question to a request for clarification. This adds to the discussion and keeps the question's status. If the clarification was submitted in the question, use this tool without a chat preamble or a duplicate chat answer. For a clear user decision, use session_tasks_question_validate_follow_up. Use the follow-up event.id as replyTo and a fresh UUIDv4 as eventId. Reuse eventId to retry.",
 		questionEvent.extend({ replyTo: id, body: questionText }),
 		false,
 		({ scope, questionId, eventId, replyTo, body }, context) =>

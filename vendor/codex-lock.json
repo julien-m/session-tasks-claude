@@ -1,7 +1,7 @@
 {
 	"repository": "/Users/julienm/projects/plugins/codex/session-tasks",
-	"commit": "b8b7d1188016658662693e37083e877812568ea2",
-	"version": "0.20.5",
+	"commit": "cd594009b46f06d8a34896b9ce934e8219c0e141",
+	"version": "0.20.6",
 	"paths": [
 		"src/contract.ts",
 		"src/schema.ts",
@@ -22,10 +22,11 @@
 		"src/question-auto-worker.ts",
 		"src/question-repository.ts",
 		"src/questions-contract.ts",
-		"src/questions-schema.ts"
+		"src/questions-schema.ts",
+		"src/question-clarification.ts"
 	],
 	"files": {
-		"src/contract.ts": "56937b9faa23688c383791c53ad597d9759968a79d13bc7c98c4e51440e4efb4",
+		"src/contract.ts": "bf67d2da10263340608f7aa8fa3ce10e3c0485c331795ff7240271473f24c5b2",
 		"src/schema.ts": "e4cf23307fad873d0f93019de8e5d31ffa70c1f03648866cac18d9fdf5dcc434",
 		"src/repository.ts": "0dbc694a39a93e0977bf4cd0b9bb71ee972d5e6424f39a3929e19bdad7a78a8a",
 		"src/task-service.ts": "27e7aef452c6a42906f4eeba89be606b8eced3d4fc63516f4f7efb8a1ff2c181",
@@ -35,16 +36,17 @@
 		"src/markdown-view.ts": "7466315fc0d17d7afad172d4d8fc15f4cfdf445612708baefe512ed86d27310f",
 		"src/codex-projects.ts": "75092ab7d1d129865309a36d2cf02014de7e6e72f5b25ce15d7ef03612a889f2",
 		"src/runtime.ts": "55557be2be98e60078449b5e032a45596dfeea8a31026c49dc4298ea9b2a5d64",
-		"src/hook.ts": "33df5aad36c1d2ab9bf9708b62e557bdbb05b766307edfc6c0268020f9161526",
-		"src/mcp-tools.ts": "a4f50b99c5d0dff9d16542b811f7384a1d92b244c1d6acfc77cb9a2ffde12007",
+		"src/hook.ts": "c53ddb1fa1f016a9c3cb92a17ddec6674b088b86220cf12e66a1d41506fa402a",
+		"src/mcp-tools.ts": "40a80989a12b1284366b16c8e0701e4adf92e81c9f33f573b98b0f2eb4ee8e83",
 		"src/chat-activity.ts": "6ee731995ba9bfbb6c1e05f5405fc4bbf4bd97d801299eb6eda9fa0b1569e351",
-		"src/title-suggestion.ts": "300ab46e071cadca6d56e7bfa8155c3d0a633c73e301e4712cd7d18b929ce5f3",
+		"src/title-suggestion.ts": "f73df2c07ecdea330a6f6684792be972fe3dc6c7e3c41695a6d9ccbd421d7569",
 		"assets/session-tasks.png": "1ba60df211ad2f5f1e2819765bb6a2015d50dee15e7de1f433d34a2bc1be0c9c",
-		"plugin.json": "f4bb9e9736fe676e6f368b805aa1b9e48f429f53584e1c2d74138243bd3c8b7c",
+		"plugin.json": "482043d2e677eb20e7e72ba1770a58418fd7a3800562310d0d00469b97a06c62",
 		"src/question-auto-worker.ts": "a005eb9af1c9de6ff585e81c66ea38bffe92fbc4235612200bbe4f848733df03",
-		"src/question-repository.ts": "5126d655a77340982c7b52d747d8f9ae9979021695df04ade5cd241c6a1f9bfe",
-		"src/questions-contract.ts": "a04d99f75e5bf1df252e783b943f5ee81ca80f8169d2e7f51bcf6d75443f6983",
-		"src/questions-schema.ts": "ac4ffcea472fa4a1c2b50d874d912a6b6d37f161b67ce1502ac9738874cf5bef"
+		"src/question-repository.ts": "a06de03c357babfb5e6ac02f43bf061ed2feb29d4e55bd1ce1fc47d2c6e39545",
+		"src/questions-contract.ts": "eebb59d5aafe7a70eddaad1d0153ecbca69ee6866a07140713460c601cabe63f",
+		"src/questions-schema.ts": "ac4ffcea472fa4a1c2b50d874d912a6b6d37f161b67ce1502ac9738874cf5bef",
+		"src/question-clarification.ts": "be4f6220eb671b52ea70f2e2bd3ba0033d887f0f56f52fc8b8080a2d24cc722c"
 	},
 	"overrides": {
 		"src/codex-projects.ts": "579330479036832dad35865e4c4d86d9c2e97bb5"

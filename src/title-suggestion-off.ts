@@ -6,6 +6,9 @@
 import type { Reformulation } from "../vendor/codex/src/contract.ts";
 import type { QuickAction, QuickActionSuggestion } from "../vendor/codex/src/quick-actions-contract.ts";
 
+// The shared panel adapter uses the current host for explicit clarification requests.
+export { claudeClarification as codexClarification } from "./claude-clarification.ts";
+
 export const isTitlePending = (_taskId: string): boolean => false;
 export function scheduleTaskTitle(
 	_taskId: string,

@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, expect, inject, it } from "vitest";
 import { call, contextOf, createSandbox, type Sandbox, scopeOf } from "./support/sandbox.ts";
 
@@ -9,6 +11,25 @@ it.each(["legacy", "modern"] as const)(
 	"should persist Questions through Claude's %s native form workflow",
 	async (era) => {
 		sandbox = createSandbox(inject("codexDist"));
+		const clarification = `${"Avec le curseur renvoyé. ".repeat(20)}Détail en fin de message.`;
+		const modelCli = join(sandbox.dir, "clarification-model");
+		writeFileSync(
+			modelCli,
+			`#!${process.execPath}
+const prompt = require("node:fs").readFileSync(0, "utf8");
+const input = JSON.parse(prompt.slice(prompt.lastIndexOf("\\n") + 1));
+const answer = input.latestUserMessage.startsWith("Je choisis")
+  ? { kind: "decision" }
+  : { kind: "reply", body: ${JSON.stringify(clarification)} };
+const text = JSON.stringify(answer);
+console.log(JSON.stringify(process.argv.includes("--json")
+  ? { type: "item.completed", item: { type: "agent_message", text } }
+  : { is_error: false, result: text }));
+`,
+			{ mode: 0o700 },
+		);
+		sandbox.env.SESSION_TASKS_CLAUDE_CLI = modelCli;
+		sandbox.env.SESSION_TASKS_CODEX_CLI = modelCli;
 		const session_id = randomUUID();
 		const hook = (prompt: string) =>
 			sandbox.hook("claude", { hook_event_name: "UserPromptSubmit", session_id, prompt });
@@ -90,25 +111,50 @@ it.each(["legacy", "modern"] as const)(
 		response = { action: "accept", content: { choice: "follow_up", body: "Comment reprendre une page ?" } };
 		expect(await call(claude, name, { ...base, questionId })).toMatchObject({
 			saved: "follow_up",
-			questionTitle: displayTitle,
+			questionId,
 		});
 		expect(dialog).toContain(`${displayTitle}\n\n${context}`);
 		expect(dialog).toContain(`Curseur\n${cursorImpact}\n\n2. Numéro de page\n${numberedImpact}`);
+		const chatContext = contextOf(hook("Recette des précisions dans les fiches"));
+		expect(chatContext).not.toContain("Save the clarification only in the question");
+		expect(chatContext).toContain(
+			"If the current human chat prompt asks for a clarification, answer that prompt in chat",
+		);
 		expect(dialog).toContain(`Recommandé · Curseur\nPourquoi · ${reason}`);
 		expect(choices).toMatchObject({
 			oneOf: expect.arrayContaining([{ const: "1", title: "Curseur · Recommandé" }]),
 		});
-		const pending = await call<{ pending: Array<{ event: { id: string } }> }>(
-			claude,
-			"session_tasks_question_pending",
-			{ scope },
-		);
-		await call(claude, "session_tasks_question_reply", {
+		expect(await call(claude, "session_tasks_question_pending", { scope })).toMatchObject({ pending: [] });
+		const card = await call<{ events: Array<{ id: string }> }>(codex, "task_panel_question", {
+			scope,
+			questionId,
+		});
+		expect(card).toMatchObject({
+			status: "pending",
+			events: [{ kind: "follow_up" }, { kind: "reply", replyTo: card.events[0]?.id, body: clarification }],
+		});
+		const request = {
 			scope,
 			questionId,
 			eventId: randomUUID(),
-			replyTo: pending.pending[0]?.event.id,
-			body: `${"Avec le curseur renvoyé. ".repeat(20)}Détail en fin de message.`,
+			lifecycle: 0,
+			body: "Le numéro peut-il changer ?",
+		};
+		const panelResult = await codex.callTool({ name: "task_panel_question_follow_up", arguments: request });
+		expect(panelResult.isError).toBeFalsy();
+		expect(panelResult.content).toEqual([]);
+		expect(panelResult.structuredContent).toMatchObject({ status: "pending" });
+		expect(panelResult.structuredContent).not.toHaveProperty("followUpReview");
+		expect(await call(codex, "task_panel_question_follow_up", request)).toEqual(
+			panelResult.structuredContent,
+		);
+		expect(panelResult.structuredContent).toMatchObject({
+			events: [
+				{ kind: "follow_up" },
+				{ kind: "reply" },
+				{ id: request.eventId, kind: "follow_up", body: request.body },
+				{ kind: "reply", replyTo: request.eventId, body: clarification },
+			],
 		});
 		response = { action: "accept", content: { choice: "1", next: true } };
 		expect(await call(claude, name, { ...base, questionId })).toMatchObject({
@@ -170,6 +216,7 @@ it.each(["legacy", "modern"] as const)(
 		response = { action: "accept", content: { choice: "follow_up", body: choice } };
 		expect(await call(claude, name, { ...base, questionId: discussionId })).toMatchObject({
 			saved: "follow_up",
+			followUpReview: true,
 		});
 		const updates = await call<{
 			pending: Array<{ event: { id: string }; question: { id: string; lifecycle: number } }>;

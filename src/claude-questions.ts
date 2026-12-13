@@ -8,6 +8,7 @@ import {
 } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { id } from "../vendor/codex/src/contract.ts";
+import { clarifyQuestion } from "../vendor/codex/src/question-clarification.ts";
 import {
 	formatQuestionTitle,
 	type QuestionDetail,
@@ -16,6 +17,7 @@ import {
 	questionPosition,
 	questionText,
 } from "../vendor/codex/src/questions-contract.ts";
+import { claudeClarification } from "./claude-clarification.ts";
 import type { ClaudeRuntime } from "./claude-runtime.ts";
 
 const args = z.object({
@@ -36,7 +38,7 @@ type Submission = z.output<typeof submission>;
 type Choice = { const: string; title: string };
 type Form = {
 	params: ElicitRequestFormParams;
-	apply: (answer: Submission) => Record<string, unknown>;
+	apply: (answer: Submission) => Record<string, unknown> | Promise<Record<string, unknown>>;
 };
 const allStates = ["pending", "validated", "cancelled"] as const;
 const pageSize = 12;
@@ -244,7 +246,7 @@ function detail(
 	choices.push({ const: "back", title: t.back }, { const: "close", title: t.done });
 	return {
 		params: formParams(questionMessage(question, t, locale), t, choices, open),
-		apply({ choice, body, next }) {
+		async apply({ choice, body, next }) {
 			const goNext = () => {
 				if (!next) return { showList: true };
 				const older = questions.list(scope, "pending", question.position);
@@ -273,13 +275,34 @@ function detail(
 			else {
 				const text = questionText.safeParse(body);
 				if (!text.success) return { error: "answer_required", questionId: question.id };
-				mutation = { kind: choice === "follow_up" ? "follow_up" : "validate", body: text.data };
+				if (choice === "follow_up") {
+					const saved = await clarifyQuestion(
+						questions,
+						{
+							scope,
+							questionId: question.id,
+							eventId,
+							lifecycle: question.lifecycle,
+							revision: question.revision,
+							body: text.data,
+						},
+						claudeClarification,
+					);
+					return {
+						saved: "follow_up",
+						questionId: question.id,
+						...(saved.followUpReview
+							? { followUpReview: true, questionTitle: formatQuestionTitle(question) }
+							: {}),
+					};
+				}
+				mutation = { kind: "validate", body: text.data };
 			}
 			questions.userEvent(scope, question.id, eventId, question.lifecycle, mutation, question.revision);
 			return {
 				saved: mutation.kind,
 				questionTitle: formatQuestionTitle(question),
-				...(mutation.kind === "follow_up" ? { questionId: question.id } : goNext()),
+				...goNext(),
 			};
 		},
 	};
@@ -304,7 +327,7 @@ export function registerQuestions(server: McpServer, questions: Questions): void
 		},
 		async (input, context) => {
 			const key = JSON.stringify(input);
-			const submit = (form: Form, content: unknown) => {
+			const submit = async (form: Form, content: unknown) => {
 				const parsed = submission.safeParse(content);
 				const field = form.params.requestedSchema.properties.choice;
 				if (
@@ -314,7 +337,7 @@ export function registerQuestions(server: McpServer, questions: Questions): void
 					!field.oneOf.some((option) => option.const === parsed.data.choice)
 				)
 					return result({ error: "invalid_choice" }, true);
-				return result(form.apply(parsed.data));
+				return result(await form.apply(parsed.data));
 			};
 			try {
 				const token = context.mcpReq.requestState<string>();
@@ -325,7 +348,7 @@ export function registerQuestions(server: McpServer, questions: Questions): void
 					}
 					forms.delete(token);
 					const accepted = acceptedContent(context.mcpReq.inputResponses, "question");
-					return accepted ? submit(pending.form, accepted) : result({ closed: true });
+					return accepted ? await submit(pending.form, accepted) : result({ closed: true });
 				}
 				const t = copy[input.locale];
 				const eventId = randomUUID();
@@ -347,7 +370,7 @@ export function registerQuestions(server: McpServer, questions: Questions): void
 					});
 				}
 				const response = await context.mcpReq.elicitInput(form.params, { timeout: dialogLifetime });
-				return response.action === "accept" ? submit(form, response.content) : result({ closed: true });
+				return response.action === "accept" ? await submit(form, response.content) : result({ closed: true });
 			} catch (error) {
 				return result({ error: error instanceof Error ? error.message : "question_dialog_failed" }, true);
 			}
