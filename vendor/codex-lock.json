@@ -1,7 +1,7 @@
 {
 	"repository": "/Users/julienm/projects/plugins/codex/session-tasks",
-	"commit": "cd594009b46f06d8a34896b9ce934e8219c0e141",
-	"version": "0.20.6",
+	"commit": "940eacdb96e14b9001f101e8fdfcaa8dd75728d8",
+	"version": "0.20.7",
 	"paths": [
 		"src/contract.ts",
 		"src/schema.ts",
@@ -28,7 +28,7 @@
 	"files": {
 		"src/contract.ts": "bf67d2da10263340608f7aa8fa3ce10e3c0485c331795ff7240271473f24c5b2",
 		"src/schema.ts": "e4cf23307fad873d0f93019de8e5d31ffa70c1f03648866cac18d9fdf5dcc434",
-		"src/repository.ts": "0dbc694a39a93e0977bf4cd0b9bb71ee972d5e6424f39a3929e19bdad7a78a8a",
+		"src/repository.ts": "6036b5b41788ec58d8674f0a5e074ce2248c9ae107c1946841f0ba5b0014dc04",
 		"src/task-service.ts": "27e7aef452c6a42906f4eeba89be606b8eced3d4fc63516f4f7efb8a1ff2c181",
 		"src/quick-actions.ts": "f8b427d03fc377ba8dca3223be14f3555c0cb96c0fc4e19fc8c164b4c7aae7ae",
 		"src/quick-actions-contract.ts": "014dbcfb135bc7dfbda624609900d3331cf2774a97997292df89b6060e220951",
@@ -41,11 +41,11 @@
 		"src/chat-activity.ts": "6ee731995ba9bfbb6c1e05f5405fc4bbf4bd97d801299eb6eda9fa0b1569e351",
 		"src/title-suggestion.ts": "f73df2c07ecdea330a6f6684792be972fe3dc6c7e3c41695a6d9ccbd421d7569",
 		"assets/session-tasks.png": "1ba60df211ad2f5f1e2819765bb6a2015d50dee15e7de1f433d34a2bc1be0c9c",
-		"plugin.json": "482043d2e677eb20e7e72ba1770a58418fd7a3800562310d0d00469b97a06c62",
+		"plugin.json": "4bb4f4656cf9049c6629e76e22ca4578f5cff3e93e9a013d91a2e2a809163dfa",
 		"src/question-auto-worker.ts": "a005eb9af1c9de6ff585e81c66ea38bffe92fbc4235612200bbe4f848733df03",
-		"src/question-repository.ts": "a06de03c357babfb5e6ac02f43bf061ed2feb29d4e55bd1ce1fc47d2c6e39545",
+		"src/question-repository.ts": "57bd67cdd42fd4e4d09e076808437ac86d5dae0a1ba12dcfd8aa062501757a01",
 		"src/questions-contract.ts": "eebb59d5aafe7a70eddaad1d0153ecbca69ee6866a07140713460c601cabe63f",
-		"src/questions-schema.ts": "ac4ffcea472fa4a1c2b50d874d912a6b6d37f161b67ce1502ac9738874cf5bef",
+		"src/questions-schema.ts": "5e726c08516d61d3700e1f00f079a90a7a77631fe9ef55f1d497b8763113246b",
 		"src/question-clarification.ts": "be4f6220eb671b52ea70f2e2bd3ba0033d887f0f56f52fc8b8080a2d24cc722c"
 	},
 	"overrides": {
