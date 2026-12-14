@@ -4,6 +4,8 @@ Claude Code port of the Codex Session Tasks plugin. Version 0.12.0 resolves proj
 
 Claude Code and Codex share one task store: the per-chat queue, Notes, comments, verification evidence, saved instructions and quick actions and questions. An instruction or action saved in one host is visible in the other with the same ID and the same original text. Nothing is copied or synchronized: both hosts open the same local SQLite database.
 
+On startup, Session Tasks repairs an existing schema v4 database if its question receipt table is missing the `legacy` column. Existing chat receipts and question decisions are preserved.
+
 Requirements: macOS, Node.js 22.18 or later on `PATH`, Claude Code 2.1.337 or later (tested version), and the same user account as Codex.
 
 ## How it works
