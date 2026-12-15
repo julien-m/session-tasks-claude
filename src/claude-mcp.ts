@@ -4,6 +4,7 @@ import { z } from "zod";
 import { id } from "../vendor/codex/src/contract.ts";
 import { createTaskMcp } from "../vendor/codex/src/mcp-tools.ts";
 import { questionAuthoring, questionAutoAuthoring } from "../vendor/codex/src/questions-contract.ts";
+import { nativeClaudeScope, registerQuestionChannel } from "./claude-question-signal.ts";
 import { registerQuestions } from "./claude-questions.ts";
 import type { ClaudeRuntime } from "./claude-runtime.ts";
 import { ALWAYS_LOADED_TOOLS, SHARED_AGENT_TOOLS } from "./claude-surface.ts";
@@ -41,9 +42,13 @@ function prune(server: McpServer): void {
 }
 
 export function createClaudeMcp(runtime: ClaudeRuntime, version: string): McpServer {
-	const server = createTaskMcp(runtime.service, "", version, runtime.actions);
+	const owner = nativeClaudeScope(runtime);
+	const server = createTaskMcp(runtime.service, "", version, runtime.actions, {
+		...(owner ? { boundScope: owner } : {}),
+	});
 	prune(server);
 	registerQuestions(server, runtime.service.questions);
+	registerQuestionChannel(server, runtime, owner);
 	server.registerTool(
 		"session_tasks_actions",
 		{

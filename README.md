@@ -6,6 +6,8 @@ Claude Code and Codex share one task store: the per-chat queue, Notes, comments,
 
 On startup, Session Tasks repairs an existing schema v4 database if its question receipt table is missing the `legacy` column. Existing chat receipts and question decisions are preserved.
 
+Timed and cross-chat validations stay unread for the owning session until Claude acknowledges them. Claude reviews unread decisions on resume and during its next turn, even when channel delivery is unavailable. To test immediate delivery in an open Claude Code session during the Channels preview, launch it with `MCP_PROTOCOL_NEGOTIATION=legacy SESSION_TASKS_CLAUDE_CHANNEL=1 claude --dangerously-load-development-channels plugin:session-tasks@session-tasks-local` and accept Claude Code's prompt for this local plugin. The signal asks Claude to read its own saved decisions. It carries no answer text and does not acknowledge the decision.
+
 Requirements: macOS, Node.js 22.18 or later on `PATH`, Claude Code 2.1.337 or later (tested version), and the same user account as Codex.
 
 ## How it works

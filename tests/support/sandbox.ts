@@ -154,7 +154,8 @@ export function buildPinnedCodex(
 	for (const [path, revision] of Object.entries(overrides)) {
 		writeFileSync(join(dir, path), execFileSync("git", ["-C", repository, "show", `${revision}:${path}`]));
 	}
-	execFileSync("ln", ["-s", join(repository, "node_modules"), join(dir, "node_modules")]);
+	const dependencies = process.env.SESSION_TASKS_CODEX_TEST_DEPS ?? join(repository, "node_modules");
+	execFileSync("ln", ["-s", dependencies, join(dir, "node_modules")]);
 	execFileSync(process.execPath, ["scripts/build.mjs"], { cwd: dir });
 	return join(dir, "dist");
 }

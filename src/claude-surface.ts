@@ -68,5 +68,6 @@ export const ALWAYS_LOADED_TOOLS = [
 	"session_tasks_question_record_chat",
 	"session_tasks_question_answer_batch",
 	"session_tasks_question_pending",
+	"session_tasks_question_ack",
 	"session_tasks_question_validate_follow_up",
 ] as const satisfies readonly (typeof SHARED_AGENT_TOOLS)[number][];
