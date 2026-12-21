@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, expect, inject, it } from "vitest";
 import { call, contextOf, createSandbox, type Sandbox, scopeOf } from "./support/sandbox.ts";
 
@@ -399,7 +400,7 @@ it("should scope automatic validation settings to the user’s native Questions 
 			default: enabled,
 		});
 		expect(params.requestedSchema.properties.choice).toMatchObject({
-			oneOf: expect.arrayContaining([{ const: "automatic", title: "Auto-validées" }]),
+			oneOf: expect.arrayContaining([{ const: "automatic", title: "À vérifier" }]),
 		});
 		return { action: "accept", content: { choice: "settings", autoValidation: true } };
 	});
@@ -419,13 +420,39 @@ it("should scope automatic validation settings to the user’s native Questions 
 			scope,
 			questionId,
 			input: {
-				title: "Quel libellé pour le compteur des exports ?",
-				options: [{ label: "Exports" }, { label: "Exports disponibles" }],
-				recommendation: { option: 2, reason: "Le libellé précise que le fichier est prêt." },
-				autoValidation: { category: "label", reason: "Seul le libellé d’affichage change." },
+				title: "Quels rôles peuvent exporter les documents ?",
+				options: [{ label: "Tous les rôles" }, { label: "Administrateurs" }],
+				recommendation: { option: 2, reason: "Les exports contiennent des données confidentielles." },
 			},
 		}),
 	).toMatchObject({ autoValidationDueAt: expect.any(Number) });
+	const database = new DatabaseSync(sandbox.database);
+	try {
+		database
+			.prepare("UPDATE question_auto_validation SET due_at=? WHERE question_id=?")
+			.run(Date.now(), questionId);
+	} finally {
+		database.close();
+	}
+	await expect
+		.poll(() => call(claude, "session_tasks_question_get", { scope, questionId }), { timeout: 5000 })
+		.toMatchObject({ status: "validated", decision: { automatic: true, option: 2 } });
+	claude.setRequestHandler("elicitation/create", async () => ({
+		action: "accept",
+		content: { choice: "automatic" },
+	}));
+	expect(await call(claude, name, { scope, locale: "fr" })).toEqual({ showList: true, filter: "automatic" });
+	claude.setRequestHandler("elicitation/create", async ({ params }) => {
+		if (params.mode === "url") throw new Error("unexpected_url");
+		expect(params.requestedSchema.properties.choice).toMatchObject({
+			oneOf: expect.arrayContaining([
+				expect.objectContaining({ const: questionId }),
+				{ const: "automatic", title: "✓ À vérifier" },
+			]),
+		});
+		return { action: "accept", content: { choice: "close" } };
+	});
+	expect(await call(claude, name, { scope, locale: "fr" })).toEqual({ closed: true });
 });
 
 it("shares a 500 KiB note across the installed protocol surfaces and keeps its previous revision", async () => {

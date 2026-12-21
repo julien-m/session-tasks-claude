@@ -48,10 +48,11 @@ const dialogLifetime = 5 * 60 * 1000;
 const copy = {
 	en: {
 		heading: "Session Tasks · Questions",
-		filter: { all: "All", pending: "To answer", validated: "Answered", automatic: "Auto-validated" },
+		filter: { all: "All", pending: "To answer", validated: "Answered", automatic: "To review" },
 		autoStatus: "Auto-validated",
-		autoToggle: "Validate simple choices automatically in this session",
-		autoHelp: "Eligible choices about wording, labels or visual order. Delay: 60 seconds.",
+		autoToggle: "Answer automatically with the recommendations",
+		autoHelp:
+			"Session Tasks saves each recommended choice after 60 seconds. Find the answers under To review.",
 		autoSave: "Save setting",
 		autoAt: "Automatic validation at",
 		autoSkip: "Keep open for a manual answer",
@@ -78,10 +79,11 @@ const copy = {
 	},
 	fr: {
 		heading: "Session Tasks · Questions",
-		filter: { all: "Toutes", pending: "À renseigner", validated: "Renseignées", automatic: "Auto-validées" },
+		filter: { all: "Toutes", pending: "À renseigner", validated: "Renseignées", automatic: "À vérifier" },
 		autoStatus: "Auto-validée",
-		autoToggle: "Valider automatiquement les choix simples dans cette session",
-		autoHelp: "Choix éligibles de libellé, de formulation ou d’ordre visuel. Délai de 60 secondes.",
+		autoToggle: "Répondre automatiquement avec les recommandations",
+		autoHelp:
+			"Session Tasks enregistre chaque choix recommandé après 60 secondes. Retrouve les réponses dans À vérifier.",
 		autoSave: "Enregistrer le réglage",
 		autoAt: "Validation automatique à",
 		autoSkip: "Garder pour une réponse manuelle",

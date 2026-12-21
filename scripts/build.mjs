@@ -22,6 +22,7 @@ await build({
 		"claude-hook": "src/claude-hook-main.ts",
 		"claude-mcp": "src/claude-mcp-main.ts",
 		"session-tasks": "src/claude-cli.ts",
+		"session-tasks-panel": "src/claude-panel-main.ts",
 	},
 	outdir: "dist",
 	outExtension: { ".js": ".mjs" },
