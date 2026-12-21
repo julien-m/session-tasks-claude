@@ -185,3 +185,47 @@ it("should schedule every recommended question when the side pane turns on autom
 	expect(snapshot(sandbox.env, session_id).autoValidation).toBe(false);
 	expect([...recommended, later].map(dueOf)).toEqual([undefined, undefined, undefined]);
 });
+
+it("should read the side pane's question title after an answer as a Questions review, not a new request", async () => {
+	sandbox = createSandbox(inject("codexDist"));
+	const session_id = randomUUID();
+	const scope = scopeOf(
+		sandbox.hook("claude", { hook_event_name: "SessionStart", session_id, source: "startup" }),
+	);
+	const claude = await sandbox.connect("claude");
+	const questionId = randomUUID();
+	await call(claude, "session_tasks_question_add", {
+		scope,
+		questionId,
+		input: {
+			title: "Quel onglet ?",
+			options: [{ label: "Tâches" }, { label: "Questions" }],
+			recommendation: { option: 1, reason: "Il est ouvert par défaut." },
+		},
+	});
+	const question = snapshot(sandbox.env, session_id).question;
+	const message = `Q${question.position} · Quel onglet ?`;
+	const prompt = (text: string) =>
+		JSON.stringify(
+			sandbox.hook("claude", {
+				hook_event_name: "UserPromptSubmit",
+				session_id,
+				prompt_id: randomUUID(),
+				turn_id: randomUUID(),
+				prompt: text,
+			}),
+		);
+	const review = "This message requests a review of saved Questions.";
+	expect(prompt(message)).not.toContain(review);
+
+	panelCall(sandbox.env, session_id, "task_panel_question_write", {
+		questionId,
+		eventId: randomUUID(),
+		lifecycle: question.lifecycle,
+		input: { kind: "validate", option: 1 },
+	});
+	const answered = prompt(message);
+	expect(answered).toContain(review);
+	expect(answered).toContain("It is not a new request.");
+	expect(answered).not.toContain("register each distinct requested outcome");
+});

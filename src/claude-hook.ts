@@ -7,7 +7,11 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { taskHook } from "../vendor/codex/src/hook.ts";
 import { catalog } from "../vendor/codex/src/messages.ts";
-import { questionWake, questionWorkflow } from "../vendor/codex/src/questions-contract.ts";
+import {
+	formatQuestionTitle,
+	questionWake,
+	questionWorkflow,
+} from "../vendor/codex/src/questions-contract.ts";
 import { quickActionCodePrefix, quickActionTitlePrefix } from "../vendor/codex/src/quick-actions-contract.ts";
 import { claudeThreadId } from "./claude-projects.ts";
 import type { ClaudeRuntime } from "./claude-runtime.ts";
@@ -103,6 +107,23 @@ function resolveAction(runtime: ClaudeRuntime, scope: string, reference: string)
 	return byTitle.length === 1 ? byTitle[0] : undefined;
 }
 
+/** The side panel sends "Q<n> · <title>", like Codex, once the user answered there; it only counts while that answer is unread. */
+function answeredFromPanel(runtime: ClaudeRuntime, scope: string, typed: string): boolean {
+	if (!/^Q\d+ · \S/u.test(typed)) return false;
+	const questions = runtime.service.questions;
+	for (let after = 0; ; ) {
+		const page = questions.pendingPage(scope, false, after);
+		if (
+			page.pending.some(
+				({ question }) => formatQuestionTitle(question).replace(/\s+/gu, " ").trim() === typed,
+			)
+		)
+			return true;
+		if (page.nextAfter === null) return false;
+		after = page.nextAfter;
+	}
+}
+
 /** Only a prompt the user typed can mint a one-use action code; the model redeems it with session_tasks_confirm_action. */
 function userPrompt(
 	runtime: ClaudeRuntime,
@@ -115,6 +136,13 @@ function userPrompt(
 			prompt: questionWake,
 			lines: [
 				`The user opened saved Questions. List or open them with ${TOOL_PREFIX}session_tasks_questions using scope=${scope}. This command does not ask a new question.`,
+			],
+		};
+	if (answeredFromPanel(runtime, scope, typed))
+		return {
+			prompt: questionWake,
+			lines: [
+				"The side panel sent this question title after the user's answer there. It is not a new request.",
 			],
 		};
 	if (typed === RESUME_COMMAND) return { prompt: catalog("en").resumePrompt, lines: [] };
