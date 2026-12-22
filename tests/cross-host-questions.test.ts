@@ -76,7 +76,12 @@ console.log(JSON.stringify(process.argv.includes("--json")
 		await call(claude, "session_tasks_question_add", {
 			scope,
 			questionId: otherId,
-			input: { title: "Quel fuseau utiliser pour les reçus de test ?", context: simpleContext, options: [] },
+			input: {
+				title: "Quel fuseau utiliser pour les reçus de test ?",
+				context: simpleContext,
+				options: [],
+				missingInformation: "Fuseau du client",
+			},
 		});
 		const displayTitle = `Q${position} · ${title}`;
 		let dialog = "";
@@ -211,7 +216,11 @@ console.log(JSON.stringify(process.argv.includes("--json")
 		await call(claude, "session_tasks_question_add", {
 			scope,
 			questionId: discussionId,
-			input: { title: "Quel fuseau pour les exports ?", options: [] },
+			input: {
+				title: "Quel fuseau pour les exports ?",
+				options: [],
+				missingInformation: "Fuseau des exports",
+			},
 		});
 		const choice = "Je choisis Europe/Paris pour les exports.";
 		response = { action: "accept", content: { choice: "follow_up", body: choice } };
@@ -251,6 +260,73 @@ console.log(JSON.stringify(process.argv.includes("--json")
 	},
 );
 
+it("should require a recommended choice for decisions and accept a named missing fact in Claude", async () => {
+	sandbox = createSandbox(inject("codexDist"));
+	const scope = scopeOf(
+		sandbox.hook("claude", { hook_event_name: "SessionStart", session_id: randomUUID(), source: "startup" }),
+	);
+	const claude = await sandbox.connect("claude");
+	const questionId = randomUUID();
+	const title = "Quelle référence utiliser ?";
+	const withoutChoice = { title, options: [] };
+	const refused = await claude.callTool({
+		name: "session_tasks_question_add",
+		arguments: { scope, questionId, input: withoutChoice },
+	});
+	expect(refused.isError).toBe(true);
+	expect(JSON.stringify(refused.content)).toContain("missingInformation");
+	expect(sandbox.query("SELECT id FROM question")).toEqual([]);
+
+	const missingFact = { ...withoutChoice, missingInformation: "Référence attribuée par le client" };
+	expect(
+		await call(claude, "session_tasks_question_add", { scope, questionId, input: missingFact }),
+	).toMatchObject({ id: questionId, status: "pending" });
+
+	const target = { scope, questionId, revision: 0, lifecycle: 0 };
+	const refusedEdit = await claude.callTool({
+		name: "session_tasks_question_manage",
+		arguments: { ...target, input: { kind: "edit", question: withoutChoice } },
+	});
+	expect(refusedEdit.isError).toBe(true);
+	expect(sandbox.query("SELECT revision FROM question_change")).toEqual([]);
+
+	const { tools } = await claude.listTools();
+	const description = tools.find(({ name }) => name === "session_tasks_question_add")?.description;
+	expect(description).toContain("missingInformation");
+	expect(description).not.toContain("Options can be empty for free text");
+});
+
+it("should keep the saved revision when Claude resubmits an identical question", async () => {
+	sandbox = createSandbox(inject("codexDist"));
+	const scope = scopeOf(
+		sandbox.hook("claude", { hook_event_name: "SessionStart", session_id: randomUUID(), source: "startup" }),
+	);
+	const claude = await sandbox.connect("claude");
+	const decision = {
+		title: "Quel libellé afficher ?",
+		options: [{ label: "Exporter" }],
+		recommendation: { option: 1, reason: "Il décrit l’action." },
+		autoValidation: { category: "label", reason: "Libellé réversible" },
+	};
+	const missingFact = {
+		title: "Quelle référence utiliser ?",
+		options: [],
+		missingInformation: "Référence attribuée par le client",
+	};
+	for (const question of [decision, missingFact]) {
+		const questionId = randomUUID();
+		await call(claude, "session_tasks_question_add", { scope, questionId, input: question });
+		await call(claude, "session_tasks_question_manage", {
+			scope,
+			questionId,
+			revision: 0,
+			lifecycle: 0,
+			input: { kind: "edit", question },
+		});
+	}
+	expect(sandbox.query("SELECT revision FROM question_change")).toEqual([]);
+});
+
 it("should manage saved items and record an all-or-nothing batch through Claude's chat tools", async () => {
 	sandbox = createSandbox(inject("codexDist"));
 	const session_id = randomUUID();
@@ -269,7 +345,7 @@ it("should manage saved items and record an all-or-nothing batch through Claude'
 	await call(claude, "session_tasks_question_add", {
 		scope,
 		questionId: secondId,
-		input: { title: "Quel fuseau ?", options: [] },
+		input: { title: "Quel fuseau ?", options: [], missingInformation: "Fuseau du client" },
 	});
 	const turnId = randomUUID();
 	const prompt = "Mets A pour chaque question en attente.";

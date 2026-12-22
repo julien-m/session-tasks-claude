@@ -157,7 +157,11 @@ it("should schedule every recommended question when the side pane turns on autom
 	await call(claude, "session_tasks_question_add", {
 		scope,
 		questionId: freeText,
-		input: { title: "Quel nom donner au panneau ?", options: [] },
+		input: {
+			title: "Quel nom donner au panneau ?",
+			options: [],
+			missingInformation: "Nom choisi par l’utilisateur",
+		},
 	});
 	const dueOf = (id: string) =>
 		snapshot(sandbox.env, session_id).questions.find((q: { id: string }) => q.id === id)?.autoValidationDueAt;
